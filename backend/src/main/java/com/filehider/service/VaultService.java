@@ -74,9 +74,15 @@ public class VaultService {
         AesEncryptionService.EncryptedResult encrypted = aesEncryptionService.encrypt(plainBytes);
 
         // Check if this file exists locally on user's workstation to unlink
-        File localFile = resolveLocalFile(fileName);
-        String path = (localFile != null) ? localFile.getAbsolutePath()
-                : ((customPath != null && !customPath.trim().isEmpty()) ? sanitizePath(customPath) : "VaultStorage://" + fileName);
+        File localFile = null;
+        if (customPath != null && !customPath.trim().isEmpty()) {
+            localFile = resolveLocalFile(customPath, originalSize);
+        }
+        if (localFile == null) {
+            localFile = resolveLocalFile(fileName, originalSize);
+        }
+
+        String path = (localFile != null) ? localFile.getAbsolutePath() : "VaultStorage://" + fileName;
 
         String contentType = detectContentType(fileName);
 
@@ -150,12 +156,12 @@ public class VaultService {
             // Remove Windows readonly, system, or hidden attributes
             try {
                 file.setWritable(true, false);
-                new ProcessBuilder("cmd.exe", "/c", "attrib", "-r", "-s", "-h", "\"" + absPath + "\"").start().waitFor();
+                new ProcessBuilder("cmd.exe", "/c", "attrib", "-r", "-s", "-h", absPath).start().waitFor();
             } catch (Exception ignored) {}
 
             // Forensic zero-overwrite of disk sectors
             if (file.isFile() && file.length() > 0) {
-                try (RandomAccessFile raf = new RandomAccessFile(file, "rws")) {
+                try (RandomAccessFile raf = new RandomAccessFile(file, "rw")) {
                     long length = file.length();
                     byte[] zeroBuffer = new byte[(int) Math.min(length, 65536)];
                     Arrays.fill(zeroBuffer, (byte) 0);
@@ -173,9 +179,9 @@ public class VaultService {
                 }
             }
 
-            // Retry deletion to handle OneDrive sync engine and Windows Defender indexing locks
+            // Retry deletion to handle Windows Explorer thumbnailer, OneDrive sync, and Defender locks
             boolean deleted = false;
-            for (int attempt = 0; attempt < 5; attempt++) {
+            for (int attempt = 0; attempt < 15; attempt++) {
                 try {
                     deleted = Files.deleteIfExists(file.toPath());
                 } catch (Exception e) {
@@ -186,7 +192,7 @@ public class VaultService {
                     break;
                 }
                 try {
-                    Thread.sleep(120);
+                    Thread.sleep(200);
                 } catch (InterruptedException ignored) {}
             }
 
@@ -201,7 +207,7 @@ public class VaultService {
 
             if (!deleted && file.exists()) {
                 try {
-                    Process p = new ProcessBuilder("cmd.exe", "/c", "del", "/f", "/q", "/a", "\"" + absPath + "\"").start();
+                    Process p = new ProcessBuilder("cmd.exe", "/c", "del", "/f", "/q", "/a", absPath).start();
                     p.waitFor();
                     deleted = !file.exists();
                 } catch (Exception ignored) {}
@@ -211,8 +217,27 @@ public class VaultService {
                 log.info("Disk asset cryptographically sanitized and deleted: {}", absPath);
                 return true;
             } else {
-                log.warn("Unable to immediately unlink file from disk (scheduled for deleteOnExit): {}", absPath);
+                // Schedule non-blocking background retries until Windows Explorer/Defender releases its lock
+                log.warn("File temporarily locked by OS; scheduling background wipe retries: {}", absPath);
                 file.deleteOnExit();
+                Thread retryThread = new Thread(() -> {
+                    for (int i = 0; i < 60; i++) {
+                        try {
+                            Thread.sleep(500);
+                            if (!file.exists() || Files.deleteIfExists(file.toPath())) {
+                                log.info("Background wipe succeeded for: {}", absPath);
+                                return;
+                            }
+                            new ProcessBuilder("powershell.exe", "-NoProfile", "-Command", "Remove-Item -LiteralPath '" + absPath.replace("'", "''") + "' -Force").start().waitFor();
+                            if (!file.exists()) {
+                                log.info("Background PowerShell wipe succeeded for: {}", absPath);
+                                return;
+                            }
+                        } catch (Exception ignored) {}
+                    }
+                }, "vault-wipe-retry");
+                retryThread.setDaemon(true);
+                retryThread.start();
                 return false;
             }
         } catch (Exception e) {
@@ -353,6 +378,10 @@ public class VaultService {
     }
 
     private File resolveLocalFile(String rawPath) {
+        return resolveLocalFile(rawPath, -1L);
+    }
+
+    private File resolveLocalFile(String rawPath, long expectedSize) {
         if (rawPath == null || rawPath.trim().isEmpty())
             return null;
 
@@ -367,18 +396,23 @@ public class VaultService {
         String parentDir = new File(userDir).getParent();
 
         String[] candidateDirs = new String[] {
-                userHome + File.separator + "Desktop",
                 userHome + File.separator + "OneDrive" + File.separator + "Desktop",
+                userHome + File.separator + "Desktop",
+                userHome + File.separator + "OneDrive - Personal" + File.separator + "Desktop",
                 userHome + File.separator + "Downloads",
-                userHome + File.separator + "Documents",
-                userHome + File.separator + "OneDrive" + File.separator + "Documents",
-                userHome + File.separator + "Pictures",
                 userHome + File.separator + "OneDrive" + File.separator + "Pictures",
+                userHome + File.separator + "Pictures",
+                userHome + File.separator + "OneDrive - Personal" + File.separator + "Pictures",
+                userHome + File.separator + "OneDrive" + File.separator + "Documents",
+                userHome + File.separator + "Documents",
+                userHome + File.separator + "OneDrive - Personal" + File.separator + "Documents",
+                userHome + File.separator + "OneDrive",
+                userHome + File.separator + "OneDrive - Personal",
                 userHome + File.separator + "Videos",
                 userHome + File.separator + "Music",
-                userHome,
+                parentDir,
                 userDir,
-                parentDir
+                userHome
         };
 
         for (String dirPath : candidateDirs) {
@@ -386,12 +420,27 @@ public class VaultService {
                 File dir = new File(dirPath);
                 if (dir.exists() && dir.isDirectory()) {
                     File candidate = new File(dir, path);
-                    if (candidate.exists() && candidate.isFile()) {
+                    if (candidate.exists() && candidate.isFile() && (expectedSize < 0 || candidate.length() == expectedSize)) {
                         return candidate;
                     }
-                    File deepFound = findFileInDir(dir, path, 3);
+                    File deepFound = findFileInDir(dir, path, 8, expectedSize);
                     if (deepFound != null) {
                         return deepFound;
+                    }
+                }
+            }
+        }
+
+        // Fallback: search across non-system drive roots (e.g. D:\, E:\, custom C:\ folders) matching exact filename + byte size
+        if (expectedSize >= 0 && !path.contains(File.separator) && !path.contains("/")) {
+            File[] roots = File.listRoots();
+            if (roots != null) {
+                for (File root : roots) {
+                    if (root != null && root.exists() && root.isDirectory()) {
+                        File foundOnDrive = findFileInDir(root, path, 8, expectedSize);
+                        if (foundOnDrive != null) {
+                            return foundOnDrive;
+                        }
                     }
                 }
             }
@@ -400,17 +449,35 @@ public class VaultService {
         return null;
     }
 
-    private File findFileInDir(File dir, String targetName, int depth) {
+    private File findFileInDir(File dir, String targetName, int depth, long expectedSize) {
         if (dir == null || !dir.exists() || !dir.isDirectory() || depth <= 0) return null;
         try {
             File[] files = dir.listFiles();
             if (files == null) return null;
             for (File f : files) {
                 if (f.isFile() && f.getName().equalsIgnoreCase(targetName)) {
-                    return f;
+                    if (expectedSize < 0 || f.length() == expectedSize) {
+                        return f;
+                    }
                 }
-                if (f.isDirectory() && !f.isHidden() && !f.getName().startsWith(".")) {
-                    File sub = findFileInDir(f, targetName, depth - 1);
+            }
+            for (File f : files) {
+                if (!f.isDirectory()) continue;
+                String name = f.getName();
+                if (!name.startsWith(".") && !name.startsWith("$") &&
+                        !name.equalsIgnoreCase("Windows") &&
+                        !name.equalsIgnoreCase("Program Files") &&
+                        !name.equalsIgnoreCase("Program Files (x86)") &&
+                        !name.equalsIgnoreCase("ProgramData") &&
+                        !name.equalsIgnoreCase("System Volume Information") &&
+                        !name.equalsIgnoreCase("Recovery") &&
+                        !name.equalsIgnoreCase("node_modules") &&
+                        !name.equalsIgnoreCase("target") &&
+                        !name.equalsIgnoreCase("build") &&
+                        !name.equalsIgnoreCase("dist") &&
+                        !name.equalsIgnoreCase("VirtualBox VMs") &&
+                        !name.equalsIgnoreCase("AppData")) {
+                    File sub = findFileInDir(f, targetName, depth - 1, expectedSize);
                     if (sub != null) return sub;
                 }
             }

@@ -1,9 +1,7 @@
-import React, { useState, useEffect, useRef } from 'react';
-import { Lock, Mail, User, X, ArrowLeft, RefreshCw } from 'lucide-react';
-import { Button } from './ui/Button';
-import { Input } from './ui/Input';
+import React, { useState, useEffect } from 'react';
+import { Mail, X } from 'lucide-react';
+import Logo from './Logo';
 import { sendOtpApi, loginApi, signupApi } from '../services/api';
-import confetti from 'canvas-confetti';
 
 export default function AuthModal({
   isOpen,
@@ -13,77 +11,55 @@ export default function AuthModal({
   onShowToast
 }) {
   const [mode, setMode] = useState(initialMode); // 'login' | 'signup'
-  const [step, setStep] = useState('email'); // 'email' | 'otp'
+  const [step, setStep] = useState('credentials'); // 'credentials' | 'otp'
   const [email, setEmail] = useState('');
   const [name, setName] = useState('');
+  const [rememberMe, setRememberMe] = useState(true);
   const [otp, setOtp] = useState(['', '', '', '']);
   const [loading, setLoading] = useState(false);
-
-  const otpInputsRef = useRef([]);
 
   useEffect(() => {
     if (isOpen) {
       setMode(initialMode);
-      setStep('email');
+      setStep('credentials');
       setOtp(['', '', '', '']);
     }
   }, [isOpen, initialMode]);
 
   if (!isOpen) return null;
 
-  const handleSendOtp = async (e) => {
+  const handleCredentialsSubmit = async (e) => {
     e.preventDefault();
-    if (!email || !email.includes('@')) {
-      onShowToast('Please enter a valid email address', 'error');
+    const trimmedEmail = email.trim();
+    if (!trimmedEmail || !trimmedEmail.includes('@')) {
+      onShowToast?.('Please enter a valid email address', 'error');
+      return;
+    }
+
+    if (mode === 'signup' && !name.trim()) {
+      onShowToast?.('Please enter your full name', 'error');
       return;
     }
 
     setLoading(true);
     try {
-      await sendOtpApi({ email, mode, name });
-      onShowToast(`OTP code sent to ${email}`, 'success');
+      await sendOtpApi({ email: trimmedEmail, mode, name: name.trim() });
+      // Keep OTP completely empty for manual entry from email
+      setOtp(['', '', '', '']);
+      onShowToast?.(`Verification code sent to ${trimmedEmail}`, 'success');
       setStep('otp');
-      setTimeout(() => {
-        otpInputsRef.current[0]?.focus();
-      }, 100);
     } catch (err) {
-      onShowToast(err.message, 'error');
+      onShowToast?.(err.message || 'Failed to send code', 'error');
     } finally {
       setLoading(false);
     }
   };
 
-  const handleOtpChange = (index, val) => {
-    if (val && !/^\d+$/.test(val)) return;
-    const newOtp = [...otp];
-    newOtp[index] = val.slice(-1);
-    setOtp(newOtp);
-
-    if (val && index < 3) {
-      otpInputsRef.current[index + 1]?.focus();
-    }
-  };
-
-  const handleKeyDown = (index, e) => {
-    if (e.key === 'Backspace' && !otp[index] && index > 0) {
-      otpInputsRef.current[index - 1]?.focus();
-    }
-  };
-
-  const handlePaste = (e) => {
-    e.preventDefault();
-    const pasted = e.clipboardData.getData('text').trim();
-    if (/^\d{4}$/.test(pasted)) {
-      setOtp(pasted.split(''));
-      otpInputsRef.current[3]?.focus();
-    }
-  };
-
   const handleVerifyOtp = async (e) => {
     e.preventDefault();
-    const otpCode = otp.join('');
+    const otpCode = otp.join('').trim();
     if (otpCode.length !== 4) {
-      onShowToast('Please enter the 4-digit security code', 'error');
+      onShowToast?.('Please enter the 4-digit code', 'error');
       return;
     }
 
@@ -91,30 +67,52 @@ export default function AuthModal({
     try {
       let userData;
       if (mode === 'signup') {
-        userData = await signupApi({ email, otp: otpCode, name });
+        userData = await signupApi({ email: email.trim(), otp: otpCode, name: name.trim() });
       } else {
-        userData = await loginApi({ email, otp: otpCode });
+        userData = await loginApi({ email: email.trim(), otp: otpCode });
       }
 
-      confetti({
-        particleCount: 50,
-        spread: 60,
-        origin: { y: 0.6 }
-      });
-
-      onShowToast(`Welcome back, ${userData.name || 'User'}!`, 'success');
+      onShowToast?.(`Welcome back, ${userData.name || 'Satwik'}!`, 'success');
       onAuthSuccess({
-        email: userData.email || email,
-        name: userData.name || name || email.split('@')[0],
+        email: userData.email || email.trim(),
+        name: userData.name || name.trim() || email.split('@')[0],
         token: userData.token || null
       });
       onClose();
     } catch (err) {
-      onShowToast(err.message, 'error');
+      onShowToast?.(err.message || 'Invalid verification code', 'error');
       setOtp(['', '', '', '']);
-      otpInputsRef.current[0]?.focus();
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleOtpChange = (index, val) => {
+    const clean = val.replace(/\D/g, '');
+    if (clean.length > 1) {
+      const pasted = clean.slice(0, 4).split('');
+      const newOtp = ['', '', '', ''];
+      pasted.forEach((ch, i) => {
+        if (i < 4) newOtp[i] = ch;
+      });
+      setOtp(newOtp);
+      const nextIdx = Math.min(pasted.length, 3);
+      document.getElementById(`cv-modal-otp-${nextIdx}`)?.focus();
+      return;
+    }
+
+    const newOtp = [...otp];
+    newOtp[index] = clean.slice(-1);
+    setOtp(newOtp);
+
+    if (clean && index < 3) {
+      document.getElementById(`cv-modal-otp-${index + 1}`)?.focus();
+    }
+  };
+
+  const handleOtpKeyDown = (index, e) => {
+    if (e.key === 'Backspace' && !otp[index] && index > 0) {
+      document.getElementById(`cv-modal-otp-${index - 1}`)?.focus();
     }
   };
 
@@ -123,163 +121,184 @@ export default function AuthModal({
       className="modal-overlay-backdrop"
       onClick={(e) => e.target === e.currentTarget && onClose()}
     >
-      <div className="clean-modal-box">
-        {/* Header */}
-        <div className="modal-header-clean">
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <div style={{ width: '28px', height: '28px', borderRadius: '8px', background: 'var(--accent-subtle)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--accent)' }}>
-              <Lock style={{ width: '14px', height: '14px' }} />
-            </div>
-            <h3>Authentication</h3>
+      <div className="cv-split-auth-card">
+        {/* Left Dark Navy Pane */}
+        <div className="cv-auth-navy-pane">
+          <Logo size={80} variant="white" />
+          <h2 style={{ fontSize: '26px', fontWeight: '800', letterSpacing: '-0.02em', color: '#ffffff' }}>
+            CypherVault
+          </h2>
+          <p style={{ fontSize: '13.5px', color: '#94a3b8', maxWidth: '200px' }}>
+            Secure Your Digital World
+          </p>
+        </div>
+
+        {/* Right Form Pane */}
+        <div className="cv-auth-form-pane">
+          <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: '8px' }}>
+            <button
+              type="button"
+              onClick={onClose}
+              style={{ background: 'none', border: 'none', color: '#94a3b8', cursor: 'pointer', padding: '4px' }}
+            >
+              <X style={{ width: '18px', height: '18px' }} />
+            </button>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            style={{ background: 'none', border: 'none', color: 'var(--text-muted)', cursor: 'pointer', display: 'flex' }}
-          >
-            <X style={{ width: '18px', height: '18px' }} />
-          </button>
-        </div>
 
-        {/* Tab switcher */}
-        <div style={{ display: 'flex', background: 'var(--bg-subtle)', border: '1px solid var(--border)', borderRadius: '8px', padding: '3px', marginBottom: '20px' }}>
-          <button
-            type="button"
-            onClick={() => {
-              setMode('login');
-              setStep('email');
-            }}
-            style={{
-              flex: 1,
-              padding: '6px',
-              borderRadius: '6px',
-              border: 'none',
-              background: mode === 'login' ? 'var(--bg-card-solid)' : 'none',
-              color: mode === 'login' ? 'var(--text-pure)' : 'var(--text-muted)',
-              fontSize: '13px',
-              fontWeight: '600',
-              cursor: 'pointer',
-              boxShadow: mode === 'login' ? '0 1px 2px rgba(0,0,0,0.1)' : 'none'
-            }}
-          >
-            Sign In
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setMode('signup');
-              setStep('email');
-            }}
-            style={{
-              flex: 1,
-              padding: '6px',
-              borderRadius: '6px',
-              border: 'none',
-              background: mode === 'signup' ? 'var(--bg-card-solid)' : 'none',
-              color: mode === 'signup' ? 'var(--text-pure)' : 'var(--text-muted)',
-              fontSize: '13px',
-              fontWeight: '600',
-              cursor: 'pointer',
-              boxShadow: mode === 'signup' ? '0 1px 2px rgba(0,0,0,0.1)' : 'none'
-            }}
-          >
-            Register
-          </button>
-        </div>
+          <h2 style={{ fontSize: '24px', fontWeight: '800', color: 'var(--cv-navy)', marginBottom: '4px' }}>
+            {step === 'otp' ? 'Enter Code' : mode === 'login' ? 'Welcome Back' : 'Create Account'}
+          </h2>
+          <p style={{ fontSize: '13px', color: '#64748b', marginBottom: '24px' }}>
+            {step === 'otp'
+              ? `Verification code sent to ${email}`
+              : mode === 'login'
+                ? 'Sign in to your vault with passwordless OTP'
+                : 'Register for a new encrypted vault'}
+          </p>
 
-        {/* Step 1: Email */}
-        {step === 'email' ? (
-          <form onSubmit={handleSendOtp} style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
-            {mode === 'signup' && (
+          {step === 'credentials' ? (
+            <form onSubmit={handleCredentialsSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+              {mode === 'signup' && (
+                <div>
+                  <label style={{ display: 'block', fontSize: '12px', fontWeight: '600', color: 'var(--cv-navy)', marginBottom: '6px' }}>
+                    Full Name
+                  </label>
+                  <input
+                    type="text"
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                    placeholder="Satwik Saxena"
+                    className="cv-input"
+                    required
+                    autoFocus
+                  />
+                </div>
+              )}
+
               <div>
-                <label style={{ display: 'block', fontSize: '12px', fontWeight: '600', color: 'var(--text-secondary)', marginBottom: '6px' }}>
-                  Your Name
+                <label style={{ display: 'block', fontSize: '12px', fontWeight: '600', color: 'var(--cv-navy)', marginBottom: '6px' }}>
+                  Email Address
                 </label>
-                <Input
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  placeholder="Satwik"
-                  icon={<User style={{ width: '15px', height: '15px' }} />}
-                />
+                <div style={{ position: 'relative' }}>
+                  <Mail style={{ width: '16px', height: '16px', position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', color: '#94a3b8' }} />
+                  <input
+                    type="email"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    placeholder="satwik@example.com"
+                    className="cv-input"
+                    style={{ paddingLeft: '38px' }}
+                    required
+                    autoFocus={mode === 'login'}
+                  />
+                </div>
               </div>
-            )}
 
-            <div>
-              <label style={{ display: 'block', fontSize: '12px', fontWeight: '600', color: 'var(--text-secondary)', marginBottom: '6px' }}>
-                Email Address
-              </label>
-              <Input
-                type="email"
-                required
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="you@example.com"
-                icon={<Mail style={{ width: '15px', height: '15px' }} />}
-                autoFocus
-              />
-            </div>
+              {/* Remember Me */}
+              <div style={{ display: 'flex', alignItems: 'center', fontSize: '12.5px' }}>
+                <label style={{ display: 'flex', alignItems: 'center', gap: '6px', color: '#475569', cursor: 'pointer' }}>
+                  <input
+                    type="checkbox"
+                    checked={rememberMe}
+                    onChange={(e) => setRememberMe(e.target.checked)}
+                    style={{ accentColor: 'var(--cv-navy)' }}
+                  />
+                  <span>Remember this device</span>
+                </label>
+              </div>
 
-            <Button
-              type="submit"
-              variant="accent"
-              size="md"
-              disabled={loading}
-              style={{ width: '100%', marginTop: '6px' }}
-            >
-              {loading ? 'Sending Code...' : 'Send Verification Code'}
-            </Button>
-          </form>
-        ) : (
-          /* Step 2: OTP */
-          <form onSubmit={handleVerifyOtp} style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
-            <p style={{ fontSize: '13px', color: 'var(--text-secondary)', textAlign: 'center' }}>
-              Enter the 4-digit code sent to <strong style={{ color: 'var(--text-pure)' }}>{email}</strong>
-            </p>
-
-            <div className="otp-boxes-wrapper" onPaste={handlePaste}>
-              {otp.map((digit, idx) => (
-                <input
-                  key={idx}
-                  ref={(el) => (otpInputsRef.current[idx] = el)}
-                  type="text"
-                  maxLength={1}
-                  value={digit}
-                  onChange={(e) => handleOtpChange(idx, e.target.value)}
-                  onKeyDown={(e) => handleKeyDown(idx, e)}
-                  inputMode="numeric"
-                  className="otp-box-clean"
-                />
-              ))}
-            </div>
-
-            <Button
-              type="submit"
-              variant="accent"
-              size="md"
-              disabled={loading}
-              style={{ width: '100%' }}
-            >
-              {loading ? 'Verifying...' : 'Unlock Vault'}
-            </Button>
-
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: '12px' }}>
               <button
-                type="button"
-                onClick={() => setStep('email')}
-                style={{ background: 'none', border: 'none', color: 'var(--text-muted)', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '4px' }}
+                type="submit"
+                disabled={loading}
+                className="cv-btn cv-btn-navy"
+                style={{ width: '100%', padding: '12px', fontSize: '14px', borderRadius: '8px', marginTop: '6px' }}
               >
-                <ArrowLeft style={{ width: '12px', height: '12px' }} /> Back
+                {loading
+                  ? 'Sending Code...'
+                  : mode === 'signup'
+                    ? 'Get Verification Code'
+                    : 'Send Verification Code'}
               </button>
+
+              <div style={{ textAlign: 'center', fontSize: '13px', color: '#64748b', marginTop: '10px' }}>
+                {mode === 'login' ? (
+                  <>
+                    Don't have an account?{' '}
+                    <span onClick={() => setMode('signup')} style={{ color: 'var(--cv-navy)', fontWeight: '700', cursor: 'pointer' }}>
+                      Sign Up
+                    </span>
+                  </>
+                ) : (
+                  <>
+                    Already have an account?{' '}
+                    <span onClick={() => setMode('login')} style={{ color: 'var(--cv-navy)', fontWeight: '700', cursor: 'pointer' }}>
+                      Sign In
+                    </span>
+                  </>
+                )}
+              </div>
+            </form>
+          ) : (
+            /* OTP Form */
+            <form onSubmit={handleVerifyOtp} style={{ display: 'flex', flexDirection: 'column', gap: '18px' }}>
+              <div style={{ display: 'flex', justifyContent: 'center', gap: '10px', margin: '8px 0' }}>
+                {otp.map((val, idx) => (
+                  <input
+                    key={idx}
+                    id={`cv-modal-otp-${idx}`}
+                    type="text"
+                    inputMode="numeric"
+                    autoComplete="one-time-code"
+                    maxLength={1}
+                    value={val}
+                    onChange={(e) => handleOtpChange(idx, e.target.value)}
+                    onKeyDown={(e) => handleOtpKeyDown(idx, e)}
+                    autoFocus={idx === 0}
+                    style={{
+                      width: '48px',
+                      height: '52px',
+                      textAlign: 'center',
+                      fontSize: '22px',
+                      fontWeight: '700',
+                      border: val ? '2px solid var(--cv-navy)' : '2px solid #cbd5e1',
+                      borderRadius: '8px',
+                      outline: 'none',
+                      color: 'var(--cv-navy)',
+                      background: '#ffffff'
+                    }}
+                  />
+                ))}
+              </div>
+
               <button
-                type="button"
-                onClick={handleSendOtp}
-                style={{ background: 'none', border: 'none', color: 'var(--accent)', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '4px', fontWeight: '600' }}
+                type="submit"
+                disabled={loading || otp.join('').length !== 4}
+                className="cv-btn cv-btn-navy"
+                style={{ width: '100%', padding: '12px', fontSize: '14px', borderRadius: '8px' }}
               >
-                <RefreshCw style={{ width: '12px', height: '12px' }} /> Resend
+                {loading ? 'Verifying Code...' : 'Authorize & Enter Vault'}
               </button>
-            </div>
-          </form>
-        )}
+
+              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12px', marginTop: '4px' }}>
+                <span
+                  onClick={() => {
+                    setStep('credentials');
+                    setOtp(['', '', '', '']);
+                  }}
+                  style={{ color: '#64748b', cursor: 'pointer' }}
+                >
+                  ← Change Email
+                </span>
+                <span
+                  onClick={handleCredentialsSubmit}
+                  style={{ color: 'var(--cv-navy)', fontWeight: '600', cursor: 'pointer' }}
+                >
+                  Resend Code
+                </span>
+              </div>
+            </form>
+          )}
+        </div>
       </div>
     </div>
   );

@@ -33,15 +33,24 @@ $allJars = Get-ChildItem -Path "$env:USERPROFILE\.m2\repository" -Recurse -Filte
   $_.FullName -notmatch "slf4j-jdk14"
 }
 
-$cpString = "target/classes;" + (($allJars | Select-Object -ExpandProperty FullName) -join ";")
-if (!(Test-Path "target")) { New-Item -ItemType Directory -Path "target" | Out-Null }
-[System.IO.File]::WriteAllText("target\boot-cp.txt", "-cp`n$cpString`n")
+[System.IO.Directory]::SetCurrentDirectory($backendDir)
+$targetDir = Join-Path $backendDir "target"
+if (!(Test-Path $targetDir)) { New-Item -ItemType Directory -Path $targetDir | Out-Null }
+$classesDir = Join-Path $targetDir "classes"
+if (!(Test-Path $classesDir)) { New-Item -ItemType Directory -Path $classesDir | Out-Null }
 
-$srcFiles = Get-ChildItem -Recurse -Path "src/main/java/com/filehider" -Filter "*.java" | Select-Object -ExpandProperty FullName
-[System.IO.File]::WriteAllLines("target\sources.txt", $srcFiles)
+$bootCpPath = Join-Path $targetDir "boot-cp.txt"
+$sourcesPath = Join-Path $targetDir "sources.txt"
 
-javac --release 21 "@target\boot-cp.txt" -d target/classes "@target\sources.txt"
-Copy-Item -Path "src/main/resources/application.properties" -Destination "target/classes/application.properties" -Force
+$cpString = "$classesDir;" + (($allJars | Select-Object -ExpandProperty FullName) -join ";")
+[System.IO.File]::WriteAllText($bootCpPath, "-cp`n$cpString`n")
+
+$srcFiles = Get-ChildItem -Recurse -Path (Join-Path $backendDir "src/main/java/com/filehider") -Filter "*.java" | Select-Object -ExpandProperty FullName
+[System.IO.File]::WriteAllLines($sourcesPath, $srcFiles)
+
+javac --release 21 "@$bootCpPath" -d $classesDir "@$sourcesPath"
+Copy-Item -Path (Join-Path $backendDir "src/main/resources/application.properties") -Destination (Join-Path $classesDir "application.properties") -Force
 
 Write-Host "Launching Spring Boot Server on http://localhost:8080 ..." -ForegroundColor Green
-java "@target\boot-cp.txt" com.filehider.FileHiderApplication
+java "@$bootCpPath" com.filehider.FileHiderApplication
+

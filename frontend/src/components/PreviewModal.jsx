@@ -1,284 +1,413 @@
 import React, { useState, useEffect } from 'react';
-import { Eye, Download, Unlock, X, ExternalLink, Music, Film, FileText, Copy, Check, ShieldAlert } from 'lucide-react';
-import { Button } from './ui/Button';
-import { getFileDownloadUrl, getAuthHeaders, getStoredToken } from '../services/api';
+import { ArrowLeft, Download, Maximize2, X, ZoomIn, ZoomOut, FileText, ShieldCheck } from 'lucide-react';
+import Logo from './Logo';
+import { getFileDownloadUrl, getAuthHeaders } from '../services/api';
+
+const IMAGE_EXTS = new Set(['jpg', 'jpeg', 'png', 'gif', 'svg', 'webp', 'bmp', 'ico', 'avif']);
+const AUDIO_EXTS = new Set(['mp3', 'wav', 'ogg', 'm4a', 'flac', 'aac']);
+const VIDEO_EXTS = new Set(['mp4', 'webm', 'mov', 'ogv', 'mkv']);
+const TEXT_EXTS = new Set([
+  'txt', 'json', 'js', 'jsx', 'ts', 'tsx', 'html', 'htm', 'css', 'scss',
+  'sql', 'py', 'java', 'c', 'cpp', 'h', 'go', 'rs', 'rb', 'php', 'sh',
+  'bat', 'ps1', 'md', 'env', 'yml', 'yaml', 'xml', 'csv', 'log', 'ini', 'conf', 'properties'
+]);
+
+function isLikelyPrintableText(bytes) {
+  if (!bytes || bytes.length === 0) return false;
+  const sample = bytes.slice(0, 2048);
+  let nonPrintable = 0;
+  for (let i = 0; i < sample.length; i++) {
+    const b = sample[i];
+    if (b === 0) return false; // Null byte indicates binary
+    const isAsciiPrintable = (b >= 32 && b <= 126) || b === 9 || b === 10 || b === 13;
+    const isUtf8Multibyte = b >= 128;
+    if (!isAsciiPrintable && !isUtf8Multibyte) {
+      nonPrintable++;
+    }
+  }
+  return nonPrintable / sample.length < 0.05;
+}
+
+function formatHexDump(bytes, maxBytes = 4096) {
+  const slice = bytes.slice(0, maxBytes);
+  const lines = [];
+  for (let offset = 0; offset < slice.length; offset += 16) {
+    const chunk = slice.slice(offset, offset + 16);
+    const addr = offset.toString(16).padStart(8, '0');
+    const hexParts = [];
+    let ascii = '';
+    for (let i = 0; i < 16; i++) {
+      if (i < chunk.length) {
+        const b = chunk[i];
+        hexParts.push(b.toString(16).padStart(2, '0'));
+        ascii += b >= 32 && b <= 126 ? String.fromCharCode(b) : '.';
+      } else {
+        hexParts.push('  ');
+        ascii += ' ';
+      }
+    }
+    lines.push(`${addr}  ${hexParts.slice(0, 8).join(' ')}  ${hexParts.slice(8).join(' ')}  |${ascii}|`);
+  }
+  return lines.join('\n');
+}
+
+function formatSize(bytes) {
+  if (!bytes || bytes <= 0) return '0 B';
+  const k = 1024;
+  const sizes = ['B', 'KB', 'MB', 'GB'];
+  const i = Math.min(sizes.length - 1, Math.floor(Math.log(bytes) / Math.log(k)));
+  return i === 0 ? `${bytes} B` : `${(bytes / Math.pow(k, i)).toFixed(1)} ${sizes[i]}`;
+}
 
 export default function PreviewModal({
   file,
   isOpen,
   onClose,
-  onUnhide,
+  _onUnhide,
   onDownload
 }) {
   const [loading, setLoading] = useState(false);
+  const [errorMsg, setErrorMsg] = useState(null);
+  const [blobUrl, setBlobUrl] = useState(null);
   const [textContent, setTextContent] = useState(null);
-  const [copied, setCopied] = useState(false);
+  const [hexDump, setHexDump] = useState(null);
+  const [byteLength, setByteLength] = useState(0);
+  const [zoomLevel, setZoomLevel] = useState(100);
 
-  const cleanFileName = (file?.fileName || '').replace(/["']/g, '').trim();
-  const ext = cleanFileName.split('.').pop()?.toLowerCase() || '';
+  const cleanFileName = (file?.fileName || 'Unknown File').replace(/["']/g, '').trim();
+  const ext = cleanFileName.includes('.') ? cleanFileName.split('.').pop().toLowerCase() : '';
 
-  const isImage = ['jpg', 'jpeg', 'png', 'gif', 'svg', 'webp', 'ico', 'bmp', 'avif'].includes(ext);
+  const isImage = IMAGE_EXTS.has(ext);
   const isPdf = ext === 'pdf';
-  const isAudio = ['mp3', 'wav', 'ogg', 'm4a', 'aac', 'flac'].includes(ext);
-  const isVideo = ['mp4', 'webm', 'mov', 'mkv', 'ogv'].includes(ext);
-  const isText = [
-    'txt', 'json', 'js', 'jsx', 'ts', 'tsx', 'html', 'css', 'xml', 'md',
-    'java', 'py', 'c', 'cpp', 'sql', 'log', 'csv', 'yaml', 'yml', 'env',
-    'ini', 'sh', 'bat', 'properties', 'gradle'
-  ].includes(ext);
+  const isAudio = AUDIO_EXTS.has(ext);
+  const isVideo = VIDEO_EXTS.has(ext);
+  const isKnownText = TEXT_EXTS.has(ext);
 
   useEffect(() => {
     if (!isOpen || !file) {
+      setBlobUrl(null);
       setTextContent(null);
-      setCopied(false);
+      setHexDump(null);
+      setErrorMsg(null);
       return;
     }
 
-    if (isText) {
-      setLoading(true);
-      fetch(getFileDownloadUrl(file.id, true), {
-        headers: getAuthHeaders()
+    let active = true;
+    let createdUrl = null;
+    setLoading(true);
+    setErrorMsg(null);
+    setBlobUrl(null);
+    setTextContent(null);
+    setHexDump(null);
+    setZoomLevel(100);
+
+    fetch(getFileDownloadUrl(file.id, true), { headers: getAuthHeaders() })
+      .then(async (res) => {
+        if (!res.ok) {
+          throw new Error(`Unable to decrypt file from server (HTTP ${res.status})`);
+        }
+        const contentType = res.headers.get('content-type') || file.contentType || 'application/octet-stream';
+        const buffer = await res.arrayBuffer();
+        return { buffer, contentType };
       })
-        .then((res) => {
-          if (!res.ok) throw new Error('Preview fetch failed');
-          return res.text();
-        })
-        .then((text) => setTextContent(text.slice(0, 50000)))
-        .catch(() => {
-          setTextContent(`[Encrypted Vault Enclave: ${cleanFileName}]\nPath: ${file.path || 'Local System'}\nStatus: Secured with AES-256-GCM`);
-        })
-        .finally(() => setLoading(false));
-    } else {
-      setTextContent(null);
-    }
-  }, [isOpen, file, isText, cleanFileName]);
+      .then(({ buffer, contentType }) => {
+        if (!active) return;
+        const bytes = new Uint8Array(buffer);
+        setByteLength(bytes.length);
+
+        if (isPdf) {
+          const pdfBlob = new Blob([bytes], { type: 'application/pdf' });
+          createdUrl = URL.createObjectURL(pdfBlob);
+          setBlobUrl(createdUrl);
+        } else if (isImage || isAudio || isVideo) {
+          const mediaBlob = new Blob([bytes], { type: contentType });
+          createdUrl = URL.createObjectURL(mediaBlob);
+          setBlobUrl(createdUrl);
+        } else if (isKnownText || isLikelyPrintableText(bytes)) {
+          const decoder = new TextDecoder('utf-8', { fatal: false });
+          setTextContent(decoder.decode(bytes.slice(0, 200000)));
+        } else {
+          setHexDump(formatHexDump(bytes));
+        }
+      })
+      .catch((err) => {
+        if (!active) return;
+        setErrorMsg(err.message || 'Preview unavailable in offline mode.');
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+
+    return () => {
+      active = false;
+      if (createdUrl) URL.revokeObjectURL(createdUrl);
+    };
+  }, [isOpen, file, isPdf, isImage, isAudio, isVideo, isKnownText]);
 
   if (!isOpen || !file) return null;
 
-  const previewUrl = getFileDownloadUrl(file.id, true);
-
-  const formatSize = (bytes) => {
-    if (!bytes) return '0 B';
-    const k = 1024;
-    const sizes = ['B', 'KB', 'MB', 'GB'];
-    const i = Math.floor(Math.log(bytes) / Math.log(k));
-    return `${parseFloat((bytes / Math.pow(k, i)).toFixed(1))} ${sizes[i]}`;
-  };
-
-  const handleCopyText = () => {
-    if (!textContent) return;
-    navigator.clipboard.writeText(textContent);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
-  };
-
-  const handleOpenTab = (e) => {
-    e?.preventDefault();
-    const token = getStoredToken();
-    if (token && file.id < 100) {
-      window.open(getFileDownloadUrl(file.id, true), '_blank');
-    } else {
-      const content = textContent || `[Encrypted CypherVault Asset: ${cleanFileName}]\nPath: ${file.path || 'Vault Enclave'}\nSecurity: Military-Grade AES-256-GCM authenticated cipher\nFile Size: ${formatSize(file.size)}`;
-      const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
-      const url = URL.createObjectURL(blob);
-      window.open(url, '_blank');
-    }
-  };
-
   return (
     <div
-      className="modal-overlay-backdrop"
-      onClick={(e) => e.target === e.currentTarget && onClose()}
+      style={{
+        position: 'fixed',
+        inset: 0,
+        zIndex: 100,
+        background: 'rgba(7, 18, 34, 0.96)',
+        display: 'flex',
+        flexDirection: 'column'
+      }}
     >
-      <div className="clean-modal-box clean-modal-lg">
-        {/* Header */}
-        <div className="modal-header-clean">
-          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0 }}>
-            <div style={{ width: '34px', height: '34px', borderRadius: '8px', background: 'var(--bg-subtle)', border: '1px solid var(--border)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--accent)', flexShrink: 0 }}>
-              {isImage && <Eye style={{ width: '16px', height: '16px' }} />}
-              {isPdf && <FileText style={{ width: '16px', height: '16px' }} />}
-              {isAudio && <Music style={{ width: '16px', height: '16px' }} />}
-              {isVideo && <Film style={{ width: '16px', height: '16px' }} />}
-              {!isImage && !isPdf && !isAudio && !isVideo && <Eye style={{ width: '16px', height: '16px' }} />}
+      {/* Top Bar */}
+      <div
+        style={{
+          height: '56px',
+          background: 'var(--cv-navy)',
+          borderBottom: '1px solid #162c4e',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          padding: '0 24px',
+          color: '#ffffff'
+        }}
+      >
+        <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+          <button
+            type="button"
+            onClick={onClose}
+            style={{ background: 'none', border: 'none', color: '#ffffff', cursor: 'pointer', display: 'flex' }}
+          >
+            <ArrowLeft style={{ width: '18px', height: '18px' }} />
+          </button>
+          <span style={{ fontSize: '15px', fontWeight: '600' }}>
+            {cleanFileName}
+          </span>
+          <span style={{ fontSize: '11.5px', color: '#94a3b8', background: '#162c4e', padding: '2px 8px', borderRadius: '4px' }}>
+            {ext ? ext.toUpperCase() : 'FILE'} • {formatSize(file.size || byteLength)}
+          </span>
+        </div>
+
+        <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
+          <button
+            type="button"
+            onClick={() => onDownload?.(file)}
+            title="Download Decrypted"
+            style={{ background: 'none', border: 'none', color: '#ffffff', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '6px', fontSize: '13px' }}
+          >
+            <Download style={{ width: '17px', height: '17px' }} />
+            <span>Download</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              if (!document.fullscreenElement) document.documentElement.requestFullscreen?.();
+              else document.exitFullscreen?.();
+            }}
+            title="Fullscreen"
+            style={{ background: 'none', border: 'none', color: '#ffffff', cursor: 'pointer', display: 'flex' }}
+          >
+            <Maximize2 style={{ width: '17px', height: '17px' }} />
+          </button>
+          <button
+            type="button"
+            onClick={onClose}
+            title="Close"
+            style={{ background: 'none', border: 'none', color: '#ffffff', cursor: 'pointer', display: 'flex' }}
+          >
+            <X style={{ width: '18px', height: '18px' }} />
+          </button>
+        </div>
+      </div>
+
+      {/* Main Preview Content Canvas */}
+      <div
+        style={{
+          flex: 1,
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          padding: '24px',
+          overflow: 'auto',
+          background: '#071222'
+        }}
+      >
+        {loading ? (
+          <div style={{ color: '#ffffff', fontSize: '14px' }}>Decrypting file for preview...</div>
+        ) : errorMsg ? (
+          <div style={{ background: '#ffffff', padding: '32px', borderRadius: '12px', textAlign: 'center', maxWidth: '460px', width: '100%' }}>
+            <Logo size={48} />
+            <h3 style={{ fontSize: '17px', fontWeight: '700', color: 'var(--cv-navy)', margin: '14px 0 6px' }}>{cleanFileName}</h3>
+            <p style={{ fontSize: '13px', color: '#64748b', marginBottom: '16px' }}>
+              {errorMsg}
+            </p>
+            <div style={{ fontSize: '12px', color: '#475569', background: '#f8fafc', padding: '10px 14px', borderRadius: '8px', marginBottom: '18px', textAlign: 'left' }}>
+              <div><strong>Path:</strong> {file.path || 'Encrypted Vault'}</div>
+              <div><strong>Size:</strong> {formatSize(file.size)}</div>
             </div>
-            <div style={{ minWidth: 0 }}>
-              <h3 style={{ maxWidth: '420px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={cleanFileName}>
-                {cleanFileName}
-              </h3>
-              <span style={{ fontSize: '11px', color: 'var(--text-muted)', fontFamily: 'var(--font-mono)' }}>
-                {formatSize(file.size)} • {ext ? ext.toUpperCase() : 'UNKNOWN'} • {file.path || 'Encrypted DB Blob'}
-              </span>
-            </div>
-          </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
             <button
               type="button"
-              onClick={handleOpenTab}
-              title="Open preview in new browser tab"
+              onClick={() => onDownload?.(file)}
+              className="cv-btn cv-btn-navy cv-btn-md"
+              style={{ width: '100%' }}
+            >
+              <Download style={{ width: '15px', height: '15px' }} />
+              <span>Download File</span>
+            </button>
+          </div>
+        ) : isPdf && blobUrl ? (
+          <iframe
+            src={blobUrl}
+            title={cleanFileName}
+            style={{
+              width: '100%',
+              maxWidth: '960px',
+              height: '100%',
+              minHeight: '560px',
+              border: 'none',
+              borderRadius: '6px',
+              background: '#ffffff',
+              boxShadow: '0 10px 40px rgba(0,0,0,0.5)'
+            }}
+          />
+        ) : isImage && blobUrl ? (
+          <div style={{ maxWidth: '90%', maxHeight: '90%', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+            <img
+              src={blobUrl}
+              alt={cleanFileName}
               style={{
-                background: 'var(--bg-subtle)',
-                border: '1px solid var(--border)',
+                maxWidth: '100%',
+                maxHeight: '78vh',
                 borderRadius: '6px',
-                padding: '6px 10px',
-                color: 'var(--text-secondary)',
-                fontSize: '12px',
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '5px',
-                cursor: 'pointer'
+                boxShadow: '0 10px 30px rgba(0,0,0,0.4)',
+                transform: `scale(${zoomLevel / 100})`,
+                transition: 'transform 0.15s ease'
+              }}
+            />
+          </div>
+        ) : isAudio && blobUrl ? (
+          <div style={{ background: '#ffffff', padding: '36px', borderRadius: '12px', textAlign: 'center', minWidth: '380px' }}>
+            <Logo size={44} />
+            <h3 style={{ fontSize: '16px', fontWeight: '700', color: 'var(--cv-navy)', margin: '14px 0 6px' }}>{cleanFileName}</h3>
+            <p style={{ fontSize: '12px', color: '#64748b', marginBottom: '20px' }}>Decrypted Audio Stream</p>
+            <audio controls src={blobUrl} style={{ width: '100%' }} />
+          </div>
+        ) : isVideo && blobUrl ? (
+          <video controls src={blobUrl} style={{ maxWidth: '90%', maxHeight: '78vh', borderRadius: '8px' }} />
+        ) : textContent !== null ? (
+          <div
+            style={{
+              width: '100%',
+              maxWidth: '900px',
+              height: '100%',
+              maxHeight: '78vh',
+              background: '#ffffff',
+              borderRadius: '8px',
+              padding: '24px',
+              overflow: 'auto',
+              fontFamily: 'JetBrains Mono, Consolas, monospace',
+              fontSize: `${Math.round(13 * (zoomLevel / 100))}px`,
+              lineHeight: '1.6',
+              color: 'var(--cv-navy)'
+            }}
+          >
+            <pre style={{ margin: 0, whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>
+              {textContent || '(Empty file)'}
+            </pre>
+          </div>
+        ) : (
+          /* Universal Binary / Office / Archive Inspector */
+          <div
+            style={{
+              width: '100%',
+              maxWidth: '860px',
+              background: '#ffffff',
+              borderRadius: '10px',
+              padding: '24px',
+              boxShadow: '0 10px 40px rgba(0,0,0,0.45)',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '16px',
+              maxHeight: '80vh'
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '12px', borderBottom: '1px solid #e2e8f0', paddingBottom: '14px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                <div className="cv-file-badge cv-badge-doc" style={{ width: '40px', height: '40px' }}>
+                  <FileText style={{ width: '20px', height: '20px' }} />
+                </div>
+                <div>
+                  <h3 style={{ fontSize: '16px', fontWeight: '800', color: 'var(--cv-navy)' }}>{cleanFileName}</h3>
+                  <div style={{ fontSize: '12px', color: '#64748b', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                    <ShieldCheck style={{ width: '13px', height: '13px', color: '#10b981' }} />
+                    <span>Decrypted {formatSize(byteLength || file.size)} • {file.path || 'Vault Storage'}</span>
+                  </div>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => onDownload?.(file)}
+                className="cv-btn cv-btn-navy cv-btn-sm"
+              >
+                <Download style={{ width: '14px', height: '14px' }} />
+                <span>Download Full File</span>
+              </button>
+            </div>
+
+            <div style={{ fontSize: '12px', fontWeight: '600', color: '#475569' }}>
+              Decrypted Binary Inspector (First {Math.min(byteLength, 4096)} bytes)
+            </div>
+
+            <div
+              style={{
+                flex: 1,
+                overflow: 'auto',
+                background: '#f8fafc',
+                border: '1px solid #e2e8f0',
+                borderRadius: '8px',
+                padding: '14px',
+                fontFamily: 'JetBrains Mono, Consolas, monospace',
+                fontSize: `${Math.round(12 * (zoomLevel / 100))}px`,
+                color: 'var(--cv-navy)'
               }}
             >
-              <ExternalLink style={{ width: '13px', height: '13px' }} />
-              <span>Open Tab</span>
-            </button>
-            <button
-              type="button"
-              onClick={onClose}
-              style={{ background: 'none', border: 'none', color: 'var(--text-muted)', cursor: 'pointer', display: 'flex', padding: '4px' }}
-            >
-              <X style={{ width: '18px', height: '18px' }} />
-            </button>
+              <pre style={{ margin: 0 }}>{hexDump || 'No binary bytes available.'}</pre>
+            </div>
           </div>
-        </div>
+        )}
+      </div>
 
-        {/* Preview Content Area */}
-        <div style={{ flex: 1, minHeight: '280px', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', margin: '8px 0', overflow: 'hidden' }}>
-          {loading ? (
-            <div style={{ textAlign: 'center', padding: '40px' }}>
-              <span style={{ fontSize: '14px', color: 'var(--text-secondary)' }}>Decrypting file preview...</span>
-            </div>
-          ) : isPdf ? (
-            /* PDF Preview */
-            <div style={{ width: '100%', height: '520px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
-              <iframe
-                src={previewUrl}
-                title={file.fileName}
-                style={{
-                  width: '100%',
-                  height: '100%',
-                  border: '1px solid var(--border)',
-                  borderRadius: '8px',
-                  background: '#1e293b'
-                }}
-              />
-            </div>
-          ) : isImage ? (
-            /* Image Preview */
-            <div style={{ width: '100%', maxHeight: '480px', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '10px', background: 'var(--bg-subtle)', borderRadius: '8px', border: '1px solid var(--border)' }}>
-              <img
-                src={previewUrl}
-                alt={file.fileName}
-                style={{
-                  maxHeight: '440px',
-                  maxWidth: '100%',
-                  borderRadius: '6px',
-                  objectFit: 'contain',
-                  boxShadow: '0 4px 12px rgba(0,0,0,0.15)'
-                }}
-              />
-            </div>
-          ) : isAudio ? (
-            /* Audio Preview */
-            <div style={{ width: '100%', padding: '36px 24px', background: 'var(--bg-subtle)', border: '1px solid var(--border)', borderRadius: '12px', textAlign: 'center' }}>
-              <div style={{ width: '60px', height: '60px', borderRadius: '50%', background: 'var(--accent-subtle)', color: 'var(--accent)', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', marginBottom: '16px' }}>
-                <Music style={{ width: '28px', height: '28px' }} />
-              </div>
-              <h4 style={{ fontSize: '15px', color: 'var(--text-pure)', marginBottom: '4px' }}>{file.fileName}</h4>
-              <p style={{ fontSize: '12px', color: 'var(--text-muted)', marginBottom: '20px' }}>Decrypted High-Fidelity Audio Stream</p>
-              <audio
-                controls
-                src={previewUrl}
-                style={{ width: '100%', maxWidth: '500px', outline: 'none' }}
-              >
-                Your browser does not support audio playback.
-              </audio>
-            </div>
-          ) : isVideo ? (
-            /* Video Preview */
-            <div style={{ width: '100%', background: '#000', borderRadius: '8px', overflow: 'hidden', display: 'flex', justifyContent: 'center' }}>
-              <video
-                controls
-                src={previewUrl}
-                style={{ maxWidth: '100%', maxHeight: '460px', outline: 'none' }}
-              >
-                Your browser does not support video playback.
-              </video>
-            </div>
-          ) : isText && textContent !== null ? (
-            /* Text / Code Preview */
-            <div style={{ width: '100%', display: 'flex', flexDirection: 'column', height: '420px' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '6px 12px', background: 'var(--bg-subtle)', border: '1px solid var(--border)', borderBottom: 'none', borderTopLeftRadius: '8px', borderTopRightRadius: '8px', fontSize: '11px', color: 'var(--text-muted)' }}>
-                <span>Source Preview ({textContent.split('\n').length} lines)</span>
-                <button
-                  type="button"
-                  onClick={handleCopyText}
-                  style={{ background: 'none', border: 'none', color: 'var(--text-secondary)', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '4px', fontSize: '11px' }}
-                >
-                  {copied ? <Check style={{ width: '12px', height: '12px', color: 'var(--status-live)' }} /> : <Copy style={{ width: '12px', height: '12px' }} />}
-                  <span>{copied ? 'Copied' : 'Copy'}</span>
-                </button>
-              </div>
-              <pre style={{ margin: 0, flex: 1, fontSize: '12px', fontFamily: 'var(--font-mono)', background: 'var(--bg-subtle)', border: '1px solid var(--border)', borderBottomLeftRadius: '8px', borderBottomRightRadius: '8px', padding: '14px', color: 'var(--text-pure)', overflow: 'auto', whiteSpace: 'pre-wrap' }}>
-                {textContent}
-              </pre>
-            </div>
-          ) : (
-            /* Generic Binary File Inspector */
-            <div style={{ width: '100%', padding: '32px 20px', background: 'var(--bg-subtle)', border: '1px solid var(--border)', borderRadius: '12px', textAlign: 'center' }}>
-              <div style={{ width: '56px', height: '56px', borderRadius: '12px', background: 'var(--bg-card-solid)', border: '1px solid var(--border)', color: 'var(--accent)', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', marginBottom: '14px' }}>
-                <Eye style={{ width: '24px', height: '24px' }} />
-              </div>
-              <h4 style={{ fontSize: '15px', color: 'var(--text-pure)', marginBottom: '4px' }}>{cleanFileName}</h4>
-              <p style={{ fontSize: '12px', color: 'var(--text-secondary)', maxWidth: '420px', margin: '0 auto 16px auto', lineHeight: '1.5' }}>
-                This file is preserved as an encrypted binary object. You can open it in a new browser tab or download/restore it directly.
-              </p>
-              <div style={{ display: 'inline-flex', gap: '8px' }}>
-                <button
-                  type="button"
-                  onClick={handleOpenTab}
-                  style={{
-                    background: 'var(--accent-subtle)',
-                    color: 'var(--accent)',
-                    border: '1px solid var(--accent)',
-                    borderRadius: '6px',
-                    padding: '8px 14px',
-                    fontSize: '13px',
-                    fontWeight: '600',
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: '6px',
-                    cursor: 'pointer'
-                  }}
-                >
-                  <ExternalLink style={{ width: '14px', height: '14px' }} /> Open in Browser
-                </button>
-              </div>
-            </div>
-          )}
-        </div>
+      {/* Bottom Zoom Controls Bar */}
+      <div
+        style={{
+          height: '46px',
+          background: 'var(--cv-navy)',
+          borderTop: '1px solid #162c4e',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          gap: '18px',
+          color: '#ffffff',
+          fontSize: '12.5px'
+        }}
+      >
+        <button
+          type="button"
+          onClick={() => setZoomLevel(Math.max(50, zoomLevel - 10))}
+          title="Zoom Out"
+          style={{ background: 'none', border: 'none', color: '#ffffff', cursor: 'pointer', display: 'flex' }}
+        >
+          <ZoomOut style={{ width: '16px', height: '16px' }} />
+        </button>
 
-        {/* Footer Actions */}
-        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px', paddingTop: '14px', borderTop: '1px solid var(--border)' }}>
-          <Button
-            variant="danger"
-            size="md"
-            onClick={() => {
-              onClose();
-              onUnhide(file);
-            }}
-            icon={<Unlock style={{ width: '14px', height: '14px' }} />}
-          >
-            Restore to PC
-          </Button>
-          <Button
-            variant="accent"
-            size="md"
-            onClick={() => onDownload(file)}
-            icon={<Download style={{ width: '14px', height: '14px' }} />}
-          >
-            Download Decrypted
-          </Button>
-        </div>
+        <span>{zoomLevel}%</span>
+
+        <button
+          type="button"
+          onClick={() => setZoomLevel(Math.min(200, zoomLevel + 10))}
+          title="Zoom In"
+          style={{ background: 'none', border: 'none', color: '#ffffff', cursor: 'pointer', display: 'flex' }}
+        >
+          <ZoomIn style={{ width: '16px', height: '16px' }} />
+        </button>
       </div>
     </div>
   );

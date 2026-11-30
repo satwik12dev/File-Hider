@@ -234,7 +234,7 @@ export async function hideByPathApi(path, email) {
     }
     // Save to demo vault
     const existing = getDemoVault(email);
-    const fileName = sanitizedPath.replace(/^.*[\\\/]/, '') || 'concealed_asset.dat';
+    const fileName = sanitizedPath.replace(/^.*[/\\]/, '') || 'concealed_asset.dat';
     const newFile = {
       id: Math.floor(100 + Math.random() * 900),
       fileName,
@@ -284,7 +284,7 @@ export async function hideUploadApi(file, email, customPath = '') {
     };
     saveDemoVault(email, [newFile, ...existing]);
     return {
-      message: `Uploaded file "${file.name}" encrypted into database storage`,
+      message: `Uploaded file "${file.name}" encrypted into vault storage. (Note: PC disk wiping requires connection to local backend)`,
       data: newFile
     };
   }

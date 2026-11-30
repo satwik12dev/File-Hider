@@ -100,7 +100,7 @@ public class VaultFileController {
             );
             String msg = (saved.getPath() != null && !saved.getPath().startsWith("VaultStorage://"))
                     ? "File securely encrypted with AES-256-GCM and original wiped from PC (" + saved.getPath() + ")"
-                    : "File securely encrypted with AES-256-GCM into vault enclave";
+                    : "File encrypted into vault. (Note: Original PC file location could not be determined. To wipe from disk, please specify the exact path.)";
             return ResponseEntity.ok(ApiResponse.success(msg, dto));
         } catch (IOException e) {
             return ResponseEntity.internalServerError().body(ApiResponse.error("Failed to process file upload: " + e.getMessage()));

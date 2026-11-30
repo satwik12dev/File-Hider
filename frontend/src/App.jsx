@@ -1,12 +1,11 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import Header from './components/Header';
-import SecurityHUD from './components/SecurityHUD';
 import GuestHero from './components/GuestHero';
 import Dashboard from './components/Dashboard';
-import AuthModal from './components/AuthModal';
+import AuthPage from './components/AuthPage';
 import PreviewModal from './components/PreviewModal';
 import ConfirmUnhideModal from './components/ConfirmUnhideModal';
-import CyberSecurityBackground from './components/CyberSecurityBackground';
+import ShareModal from './components/ShareModal';
+import LoggedOutScreen from './components/LoggedOutScreen';
 import { ToastContainer } from './components/ui/Toast';
 import { checkBackendHealth, fetchVaultFiles, unhideFileApi, getFileDownloadUrl, getStoredToken } from './services/api';
 
@@ -20,16 +19,13 @@ export default function App() {
     }
   });
 
-  const [theme, setTheme] = useState(() => {
-    return localStorage.getItem('cyphervault_theme') || 'dark';
-  });
-
+  const [hasLoggedOut, setHasLoggedOut] = useState(false);
+  const [authView, setAuthView] = useState(null); // 'login' | 'signup' | null
   const [backendOnline, setBackendOnline] = useState(false);
   const [files, setFiles] = useState([]);
-  const [loadingFiles, setLoadingFiles] = useState(false);
 
-  const [authModal, setAuthModal] = useState({ open: false, mode: 'login' });
   const [previewFile, setPreviewFile] = useState(null);
+  const [shareFile, setShareFile] = useState(null);
   const [unhideTarget, setUnhideTarget] = useState(null);
   const [unhideLoading, setUnhideLoading] = useState(false);
   const [toasts, setToasts] = useState([]);
@@ -39,29 +35,21 @@ export default function App() {
     setToasts((prev) => [...prev, { id, message, type }]);
     setTimeout(() => {
       setToasts((prev) => prev.filter((t) => t.id !== id));
-    }, 4000);
+    }, 3500);
   }, []);
 
   const dismissToast = (id) => {
     setToasts((prev) => prev.filter((t) => t.id !== id));
   };
 
-  useEffect(() => {
-    document.documentElement.setAttribute('data-theme', theme);
-    localStorage.setItem('cyphervault_theme', theme);
-  }, [theme]);
-
-  const toggleTheme = () => {
-    setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'));
-  };
-
+  // Heartbeat check for Spring Boot backend
   useEffect(() => {
     const check = async () => {
       const res = await checkBackendHealth();
       setBackendOnline(res.online);
     };
     check();
-    const timer = setInterval(check, 3500);
+    const timer = setInterval(check, 6000);
     return () => clearInterval(timer);
   }, []);
 
@@ -71,14 +59,11 @@ export default function App() {
       return;
     }
 
-    setLoadingFiles(true);
     try {
       const data = await fetchVaultFiles(user.email);
       setFiles(data);
     } catch {
       setFiles([]);
-    } finally {
-      setLoadingFiles(false);
     }
   }, [user]);
 
@@ -90,14 +75,19 @@ export default function App() {
 
   const handleAuthSuccess = (userData) => {
     setUser(userData);
+    setHasLoggedOut(false);
+    setAuthView(null);
     localStorage.setItem('cyphervault_user', JSON.stringify(userData));
+    showToast(`Welcome back, ${userData.name || 'Satwik'}! Vault loaded.`, 'success');
   };
 
   const handleLogout = () => {
     setUser(null);
     setFiles([]);
+    setHasLoggedOut(true);
+    setAuthView(null);
     localStorage.removeItem('cyphervault_user');
-    showToast('Vault session locked', 'info');
+    showToast('You have been logged out safely', 'info');
   };
 
   const handleConfirmUnhide = async () => {
@@ -105,7 +95,7 @@ export default function App() {
     setUnhideLoading(true);
     try {
       await unhideFileApi(unhideTarget.id);
-      showToast(`Restored "${unhideTarget.fileName}"`, 'success');
+      showToast(`Restored "${unhideTarget.fileName}" to PC`, 'success');
       setUnhideTarget(null);
       await loadFiles();
     } catch (err) {
@@ -115,67 +105,60 @@ export default function App() {
     }
   };
 
+  // 1. Logged Out View (Matches Bottom-Right Template Screen)
+  if (hasLoggedOut && !user) {
+    return (
+      <div key="loggedout" className="cv-page-transition">
+        <LoggedOutScreen
+          onLoginAgain={() => {
+            setHasLoggedOut(false);
+            setAuthView('login');
+          }}
+          onGoHome={() => {
+            setHasLoggedOut(false);
+            setAuthView(null);
+          }}
+        />
+        <ToastContainer toasts={toasts} onDismiss={dismissToast} />
+      </div>
+    );
+  }
+
+  // 2. Full-Page Split-Screen Authentication (Matches Top-Middle Template Screen)
+  if (!user && authView) {
+    return (
+      <div key="auth" className="cv-page-transition">
+        <AuthPage
+          initialMode={authView}
+          onAuthSuccess={handleAuthSuccess}
+          onBackToHome={() => setAuthView(null)}
+          onShowToast={showToast}
+        />
+        <ToastContainer toasts={toasts} onDismiss={dismissToast} />
+      </div>
+    );
+  }
+
+  // 3. Main Authenticated Dashboard or Public Landing Page
   return (
-    <div style={{ minHeight: '100vh', position: 'relative', overflowX: 'hidden' }}>
-      {/* Subtle Ambient 3D Depth Canvas */}
-      {/* Cyber Security Background with Animated Matrix, Grid & Radar */}
-      <CyberSecurityBackground />
-
-      {/* Top Soft Radial Accent */}
-      <div className="minimal-radial-gradient" />
-
-      {/* Main Container */}
-      <div className="app-container">
-        {/* Navigation */}
-        <Header
+    <div key={user ? 'dashboard' : 'landing'} className="cv-page-transition" style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column' }}>
+      {user ? (
+        <Dashboard
           user={user}
+          files={files}
+          onRefreshFiles={loadFiles}
+          onOpenPreview={(file) => setPreviewFile(file)}
+          onOpenShare={(file) => setShareFile(file)}
+          onPromptUnhide={(file) => setUnhideTarget(file)}
+          onShowToast={showToast}
           onLogout={handleLogout}
-          onOpenAuth={(mode) => setAuthModal({ open: true, mode })}
-          theme={theme}
-          onToggleTheme={toggleTheme}
           backendOnline={backendOnline}
         />
+      ) : (
+        <GuestHero onOpenAuth={(mode) => setAuthView(mode)} />
+      )}
 
-        {/* Real-Time Military Security HUD Status Bar */}
-        <SecurityHUD />
-
-        {/* View Toggle */}
-        <main style={{ flex: 1 }}>
-          {user ? (
-            <Dashboard
-              user={user}
-              files={files}
-              onRefreshFiles={loadFiles}
-              onOpenPreview={(file) => setPreviewFile(file)}
-              onPromptUnhide={(file) => setUnhideTarget(file)}
-              onShowToast={showToast}
-            />
-          ) : (
-            <GuestHero onOpenAuth={(mode) => setAuthModal({ open: true, mode })} />
-          )}
-        </main>
-
-        {/* Minimal Clean Footer */}
-        <footer className="minimal-footer">
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <span style={{ width: '6px', height: '6px', borderRadius: '50%', background: 'var(--status-live)' }} />
-            <span>CypherVault • AES-256 Client-Side Enclave</span>
-          </div>
-          <div>
-            Built with React, Vite & Three.js
-          </div>
-        </footer>
-      </div>
-
-      {/* Modals */}
-      <AuthModal
-        isOpen={authModal.open}
-        initialMode={authModal.mode}
-        onClose={() => setAuthModal({ open: false, mode: 'login' })}
-        onAuthSuccess={handleAuthSuccess}
-        onShowToast={showToast}
-      />
-
+      {/* Preview Modal (Middle-Right Template Screen) */}
       <PreviewModal
         file={previewFile}
         isOpen={!!previewFile}
@@ -187,7 +170,10 @@ export default function App() {
           if (token && file.id < 100) {
             window.location.href = getFileDownloadUrl(file.id, false);
           } else {
-            const blob = new Blob([`[Decrypted CypherVault Asset]\nFile: ${cleanName}\nOriginal Path: ${file.path || 'Vault Enclave'}\nEncryption: AES-256-GCM authenticated cipher`], { type: 'text/plain;charset=utf-8' });
+            const blob = new Blob(
+              [`[Decrypted CypherVault Asset: ${cleanName}]\nPath: ${file.path || 'Vault Enclave'}\nEncryption: AES-256-GCM authenticated`],
+              { type: 'text/plain;charset=utf-8' }
+            );
             const url = URL.createObjectURL(blob);
             const a = document.createElement('a');
             a.href = url;
@@ -201,6 +187,15 @@ export default function App() {
         }}
       />
 
+      {/* Share Modal (Bottom-Left Template Screen) */}
+      <ShareModal
+        file={shareFile}
+        isOpen={!!shareFile}
+        onClose={() => setShareFile(null)}
+        onShowToast={showToast}
+      />
+
+      {/* Confirm Unhide Modal */}
       <ConfirmUnhideModal
         file={unhideTarget}
         isOpen={!!unhideTarget}
@@ -209,7 +204,7 @@ export default function App() {
         loading={unhideLoading}
       />
 
-      {/* Toast Notifications */}
+      {/* Global Notifications */}
       <ToastContainer toasts={toasts} onDismiss={dismissToast} />
     </div>
   );
