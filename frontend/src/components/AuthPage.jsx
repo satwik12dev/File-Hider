@@ -1,13 +1,16 @@
 import React, { useState } from 'react';
 import { Mail, ArrowLeft, ShieldCheck, KeyRound, Sparkles } from 'lucide-react';
 import Logo from './Logo';
+import ThemeToggle from './ThemeToggle';
 import { sendOtpApi, loginApi, signupApi } from '../services/api';
 
 export default function AuthPage({
   initialMode = 'login',
   onAuthSuccess,
   onBackToHome,
-  onShowToast
+  onShowToast,
+  theme = 'dark',
+  onToggleTheme
 }) {
   const [mode, setMode] = useState(initialMode); // 'login' | 'signup'
   const [step, setStep] = useState('credentials'); // 'credentials' | 'otp'
@@ -112,10 +115,10 @@ export default function AuthPage({
 
   return (
     <div className="cv-fullscreen-auth">
-      {/* Left Full-Height Deep Navy Brand Pane */}
+      {/* Left Full-Height Bold Black Brand Pane */}
       <div className="cv-auth-left-panel">
-        {/* Top Brand + Back Button */}
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', zIndex: 2 }}>
+        {/* Top Brand + Back + Theme Toggle */}
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', zIndex: 2, gap: '12px' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
             <Logo size={30} variant="white" />
             <span style={{ fontSize: '19px', fontWeight: '800', letterSpacing: '-0.02em', color: '#ffffff' }}>
@@ -123,26 +126,29 @@ export default function AuthPage({
             </span>
           </div>
 
-          <button
-            type="button"
-            onClick={onBackToHome}
-            style={{
-              background: 'rgba(255, 255, 255, 0.08)',
-              border: '1px solid rgba(255, 255, 255, 0.16)',
-              borderRadius: '9px',
-              padding: '8px 14px',
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '7px',
-              fontSize: '12.5px',
-              fontWeight: '600',
-              color: '#e2e8f0',
-              cursor: 'pointer'
-            }}
-          >
-            <ArrowLeft style={{ width: '14px', height: '14px' }} />
-            <span>Back to Home</span>
-          </button>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+            <ThemeToggle theme={theme} onToggle={onToggleTheme} compact />
+            <button
+              type="button"
+              onClick={onBackToHome}
+              style={{
+                background: '#09090b',
+                border: '1px solid #27272a',
+                borderRadius: '9px',
+                padding: '8px 14px',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '7px',
+                fontSize: '12.5px',
+                fontWeight: '600',
+                color: '#ffffff',
+                cursor: 'pointer'
+              }}
+            >
+              <ArrowLeft style={{ width: '14px', height: '14px' }} />
+              <span>Back to Home</span>
+            </button>
+          </div>
         </div>
 
         {/* Center Hero Content */}
@@ -151,7 +157,7 @@ export default function AuthPage({
           <h1 style={{ fontSize: '38px', fontWeight: '800', letterSpacing: '-0.03em', lineHeight: 1.12, color: '#ffffff' }}>
             Secure Your<br />Digital World.
           </h1>
-          <p style={{ fontSize: '14.5px', color: '#94a3b8', lineHeight: '1.6' }}>
+          <p style={{ fontSize: '14.5px', color: '#a1a1aa', lineHeight: '1.6' }}>
             Access your private 2 GB encrypted vault, hide files directly from your PC disk, and view or restore any format anytime.
           </p>
 
@@ -162,46 +168,31 @@ export default function AuthPage({
               flexDirection: 'column',
               gap: '12px',
               width: '100%',
-              background: 'rgba(255, 255, 255, 0.05)',
-              border: '1px solid rgba(255, 255, 255, 0.1)',
+              background: '#09090b',
+              border: '1px solid #27272a',
               borderRadius: '14px',
               padding: '18px 20px'
             }}
           >
-            <div style={{ display: 'flex', alignItems: 'center', gap: '10px', fontSize: '13px', color: '#e2e8f0' }}>
-              <ShieldCheck style={{ width: '16px', height: '16px', color: '#38bdf8', flexShrink: 0 }} />
+            <div style={{ display: 'flex', alignItems: 'center', gap: '10px', fontSize: '13px', color: '#ffffff' }}>
+              <ShieldCheck style={{ width: '16px', height: '16px', color: '#ffffff', flexShrink: 0 }} />
               <span>Zero-password OTP authentication</span>
             </div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '10px', fontSize: '13px', color: '#e2e8f0' }}>
-              <KeyRound style={{ width: '16px', height: '16px', color: '#38bdf8', flexShrink: 0 }} />
+            <div style={{ display: 'flex', alignItems: 'center', gap: '10px', fontSize: '13px', color: '#ffffff' }}>
+              <KeyRound style={{ width: '16px', height: '16px', color: '#ffffff', flexShrink: 0 }} />
               <span>One-time verification code sent to your email</span>
             </div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '10px', fontSize: '13px', color: '#e2e8f0' }}>
-              <Sparkles style={{ width: '16px', height: '16px', color: '#38bdf8', flexShrink: 0 }} />
+            <div style={{ display: 'flex', alignItems: 'center', gap: '10px', fontSize: '13px', color: '#ffffff' }}>
+              <Sparkles style={{ width: '16px', height: '16px', color: '#ffffff', flexShrink: 0 }} />
               <span>AES-256-GCM encryption with local disk wipe</span>
             </div>
           </div>
         </div>
 
         {/* Bottom Footer Note */}
-        <div style={{ fontSize: '12px', color: '#64748b', zIndex: 2 }}>
+        <div style={{ fontSize: '12px', color: '#71717a', zIndex: 2 }}>
           CypherVault Enclave • Protected by AES-256-GCM
         </div>
-
-        {/* Subtle Architectural Circle Accent */}
-        <div
-          style={{
-            position: 'absolute',
-            bottom: '-120px',
-            right: '-120px',
-            width: '340px',
-            height: '340px',
-            borderRadius: '50%',
-            background: 'var(--cv-navy-light)',
-            opacity: 0.35,
-            pointerEvents: 'none'
-          }}
-        />
       </div>
 
       {/* Right Full-Height Form Pane */}
@@ -214,28 +205,27 @@ export default function AuthPage({
                   width: '60px',
                   height: '60px',
                   borderRadius: '16px',
-                  background: 'var(--cv-blue-subtle)',
-                  border: '1px solid #bfdbfe',
+                  background: 'var(--cta-bg)',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
-                  color: 'var(--cv-navy)'
+                  color: 'var(--cta-text)'
                 }}
               >
                 <ShieldCheck style={{ width: '30px', height: '30px' }} />
               </div>
               <div>
-                <h3 style={{ fontSize: '20px', fontWeight: '800', color: 'var(--cv-navy)', letterSpacing: '-0.02em' }}>
+                <h3 style={{ fontSize: '20px', fontWeight: '800', color: 'var(--text-pure)', letterSpacing: '-0.02em' }}>
                   Unlocking Your Vault
                 </h3>
-                <p style={{ fontSize: '13.5px', color: '#64748b', marginTop: '4px' }}>
+                <p style={{ fontSize: '13.5px', color: 'var(--text-secondary)', marginTop: '4px' }}>
                   Verifying session and loading encrypted files...
                 </p>
               </div>
-              <div style={{ width: '100%', maxWidth: '260px', height: '6px', background: '#e2e8f0', borderRadius: '999px', overflow: 'hidden', marginTop: '4px' }}>
-                <div className="cv-progress-animate" style={{ height: '100%', background: 'var(--cv-navy)', borderRadius: '999px' }} />
+              <div style={{ width: '100%', maxWidth: '260px', height: '6px', background: 'var(--border)', borderRadius: '999px', overflow: 'hidden', marginTop: '4px' }}>
+                <div className="cv-progress-animate" style={{ height: '100%', background: 'var(--cta-bg)', borderRadius: '999px' }} />
               </div>
-              <span style={{ fontSize: '11.5px', fontWeight: '600', color: 'var(--cv-blue)' }}>
+              <span style={{ fontSize: '11.5px', fontWeight: '600', color: 'var(--text-pure)' }}>
                 AES-256-GCM Session Authenticated
               </span>
             </div>
@@ -247,7 +237,8 @@ export default function AuthPage({
                   style={{
                     display: 'grid',
                     gridTemplateColumns: '1fr 1fr',
-                    background: '#f1f5f9',
+                    background: 'var(--bg-app)',
+                    border: '1px solid var(--border)',
                     padding: '4px',
                     borderRadius: '11px',
                     marginBottom: '26px'
@@ -263,9 +254,8 @@ export default function AuthPage({
                       fontSize: '13.5px',
                       fontWeight: '700',
                       cursor: 'pointer',
-                      background: mode === 'login' ? '#ffffff' : 'transparent',
-                      color: mode === 'login' ? 'var(--cv-navy)' : '#64748b',
-                      boxShadow: mode === 'login' ? '0 2px 6px rgba(11,26,48,0.08)' : 'none',
+                      background: mode === 'login' ? 'var(--cta-bg)' : 'transparent',
+                      color: mode === 'login' ? 'var(--cta-text)' : 'var(--text-secondary)',
                       transition: 'all 0.15s ease'
                     }}
                   >
@@ -281,9 +271,8 @@ export default function AuthPage({
                       fontSize: '13.5px',
                       fontWeight: '700',
                       cursor: 'pointer',
-                      background: mode === 'signup' ? '#ffffff' : 'transparent',
-                      color: mode === 'signup' ? 'var(--cv-navy)' : '#64748b',
-                      boxShadow: mode === 'signup' ? '0 2px 6px rgba(11,26,48,0.08)' : 'none',
+                      background: mode === 'signup' ? 'var(--cta-bg)' : 'transparent',
+                      color: mode === 'signup' ? 'var(--cta-text)' : 'var(--text-secondary)',
                       transition: 'all 0.15s ease'
                     }}
                   >
@@ -292,10 +281,10 @@ export default function AuthPage({
                 </div>
               )}
 
-              <h2 style={{ fontSize: '28px', fontWeight: '800', color: 'var(--cv-navy)', marginBottom: '6px', letterSpacing: '-0.02em' }}>
+              <h2 style={{ fontSize: '28px', fontWeight: '800', color: 'var(--text-pure)', marginBottom: '6px', letterSpacing: '-0.02em' }}>
                 {step === 'otp' ? 'Enter Passcode' : mode === 'login' ? 'Welcome Back' : 'Create Your Vault'}
               </h2>
-              <p style={{ fontSize: '14px', color: '#64748b', marginBottom: '26px' }}>
+              <p style={{ fontSize: '14px', color: 'var(--text-secondary)', marginBottom: '26px' }}>
                 {step === 'otp'
                   ? `Enter the 4-digit code sent to ${email}`
                   : mode === 'login'
@@ -307,7 +296,7 @@ export default function AuthPage({
                 <form onSubmit={handleCredentialsSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '18px' }}>
                   {mode === 'signup' && (
                     <div>
-                      <label style={{ display: 'block', fontSize: '12.5px', fontWeight: '600', color: 'var(--cv-navy)', marginBottom: '6px' }}>
+                      <label style={{ display: 'block', fontSize: '12.5px', fontWeight: '600', color: 'var(--text-pure)', marginBottom: '6px' }}>
                         Full Name
                       </label>
                       <input
@@ -324,11 +313,11 @@ export default function AuthPage({
                   )}
 
                   <div>
-                    <label style={{ display: 'block', fontSize: '12.5px', fontWeight: '600', color: 'var(--cv-navy)', marginBottom: '6px' }}>
+                    <label style={{ display: 'block', fontSize: '12.5px', fontWeight: '600', color: 'var(--text-pure)', marginBottom: '6px' }}>
                       Email Address
                     </label>
                     <div style={{ position: 'relative' }}>
-                      <Mail style={{ width: '16px', height: '16px', position: 'absolute', left: '13px', top: '50%', transform: 'translateY(-50%)', color: '#94a3b8' }} />
+                      <Mail style={{ width: '16px', height: '16px', position: 'absolute', left: '13px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)' }} />
                       <input
                         type="email"
                         value={email}
@@ -343,12 +332,12 @@ export default function AuthPage({
                   </div>
 
                   <div style={{ display: 'flex', alignItems: 'center', fontSize: '13px' }}>
-                    <label style={{ display: 'flex', alignItems: 'center', gap: '8px', color: '#475569', cursor: 'pointer' }}>
+                    <label style={{ display: 'flex', alignItems: 'center', gap: '8px', color: 'var(--text-secondary)', cursor: 'pointer' }}>
                       <input
                         type="checkbox"
                         checked={rememberMe}
                         onChange={(e) => setRememberMe(e.target.checked)}
-                        style={{ accentColor: 'var(--cv-navy)' }}
+                        style={{ accentColor: 'var(--cta-bg)' }}
                       />
                       <span>Remember this device</span>
                     </label>
@@ -388,7 +377,7 @@ export default function AuthPage({
                     ))}
                   </div>
 
-                  <p style={{ fontSize: '12.5px', color: '#64748b', textAlign: 'center' }}>
+                  <p style={{ fontSize: '12.5px', color: 'var(--text-secondary)', textAlign: 'center' }}>
                     Check your email inbox and enter the 4-digit verification code.
                   </p>
 
@@ -407,13 +396,13 @@ export default function AuthPage({
                         setStep('credentials');
                         setOtp(['', '', '', '']);
                       }}
-                      style={{ color: '#64748b', cursor: 'pointer', fontWeight: '500' }}
+                      style={{ color: 'var(--text-secondary)', cursor: 'pointer', fontWeight: '500' }}
                     >
                       ← Change Email
                     </span>
                     <span
                       onClick={handleCredentialsSubmit}
-                      style={{ color: 'var(--cv-navy)', fontWeight: '700', cursor: 'pointer' }}
+                      style={{ color: 'var(--text-pure)', fontWeight: '700', cursor: 'pointer' }}
                     >
                       Resend Code
                     </span>

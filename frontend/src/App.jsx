@@ -19,6 +19,27 @@ export default function App() {
     }
   });
 
+  const [theme, setTheme] = useState(() => {
+    try {
+      return localStorage.getItem('cyphervault_theme') || 'dark';
+    } catch {
+      return 'dark';
+    }
+  });
+
+  useEffect(() => {
+    document.documentElement.setAttribute('data-theme', theme);
+    try {
+      localStorage.setItem('cyphervault_theme', theme);
+    } catch {
+      // ignore storage errors
+    }
+  }, [theme]);
+
+  const toggleTheme = useCallback(() => {
+    setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'));
+  }, []);
+
   const [hasLoggedOut, setHasLoggedOut] = useState(false);
   const [authView, setAuthView] = useState(null); // 'login' | 'signup' | null
   const [backendOnline, setBackendOnline] = useState(false);
@@ -110,6 +131,8 @@ export default function App() {
     return (
       <div key="loggedout" className="cv-page-transition">
         <LoggedOutScreen
+          theme={theme}
+          onToggleTheme={toggleTheme}
           onLoginAgain={() => {
             setHasLoggedOut(false);
             setAuthView('login');
@@ -129,6 +152,8 @@ export default function App() {
     return (
       <div key="auth" className="cv-page-transition">
         <AuthPage
+          theme={theme}
+          onToggleTheme={toggleTheme}
           initialMode={authView}
           onAuthSuccess={handleAuthSuccess}
           onBackToHome={() => setAuthView(null)}
@@ -144,6 +169,8 @@ export default function App() {
     <div key={user ? 'dashboard' : 'landing'} className="cv-page-transition" style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column' }}>
       {user ? (
         <Dashboard
+          theme={theme}
+          onToggleTheme={toggleTheme}
           user={user}
           files={files}
           onRefreshFiles={loadFiles}
@@ -155,7 +182,7 @@ export default function App() {
           backendOnline={backendOnline}
         />
       ) : (
-        <GuestHero onOpenAuth={(mode) => setAuthView(mode)} />
+        <GuestHero theme={theme} onToggleTheme={toggleTheme} onOpenAuth={(mode) => setAuthView(mode)} />
       )}
 
       {/* Preview Modal (Middle-Right Template Screen) */}

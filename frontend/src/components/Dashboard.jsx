@@ -6,6 +6,7 @@ import {
   CheckCircle2, FolderOpen
 } from 'lucide-react';
 import Logo from './Logo';
+import ThemeToggle from './ThemeToggle';
 import { hideByPathApi, hideUploadApi, getFileDownloadUrl } from '../services/api';
 
 const STORAGE_QUOTA_BYTES = 2 * 1024 * 1024 * 1024; // 2 GB per account (demo quota)
@@ -18,7 +19,9 @@ export default function Dashboard({
   onPromptUnhide,
   onShowToast,
   onLogout,
-  backendOnline
+  backendOnline,
+  theme = 'dark',
+  onToggleTheme
 }) {
   const [activeTab, setActiveTab] = useState('files'); // 'files' | 'upload'
   const [searchQuery, setSearchQuery] = useState('');
@@ -28,6 +31,7 @@ export default function Dashboard({
   const [isDragging, setIsDragging] = useState(false);
   const [loading, setLoading] = useState(false);
 
+  const logoVariant = theme === 'dark' ? 'white' : 'dark';
   const displayName = user?.name || user?.email?.split('@')[0] || 'User';
   const avatarInitial = displayName.charAt(0).toUpperCase();
 
@@ -66,25 +70,6 @@ export default function Dashboard({
   const getFileExtension = (filename) => {
     if (!filename || !filename.includes('.')) return 'FILE';
     return filename.split('.').pop().toUpperCase().slice(0, 6);
-  };
-
-  const getFileCategory = (filename) => {
-    const ext = filename ? filename.split('.').pop()?.toLowerCase() : '';
-    if (['jpg', 'jpeg', 'png', 'gif', 'svg', 'webp', 'bmp', 'ico'].includes(ext)) return 'img';
-    if (ext === 'pdf') return 'pdf';
-    if (['zip', 'rar', '7z', 'tar', 'gz'].includes(ext)) return 'zip';
-    if (['js', 'jsx', 'ts', 'tsx', 'java', 'py', 'sql', 'json', 'html', 'css', 'md'].includes(ext)) return 'code';
-    return 'doc';
-  };
-
-  const getBadgeClass = (category) => {
-    switch (category) {
-      case 'pdf': return 'cv-badge-pdf';
-      case 'img': return 'cv-badge-img';
-      case 'zip': return 'cv-badge-zip';
-      case 'code': return 'cv-badge-code';
-      default: return 'cv-badge-doc';
-    }
   };
 
   const filteredFiles = useMemo(() => {
@@ -187,23 +172,23 @@ export default function Dashboard({
         overflow: 'hidden',
         background: 'var(--bg-app)',
         display: 'flex',
-        flexDirection: 'column'
+        flexDirection: 'column',
+        color: 'var(--text-pure)'
       }}
     >
-      {/* Sleek Full-Width Top Navbar */}
+      {/* Sleek Full-Width Navbar */}
       <header
         style={{
           height: '64px',
           flexShrink: 0,
-          background: 'var(--cv-navy)',
-          borderBottom: '1px solid var(--cv-navy-light)',
+          background: 'var(--bg-surface)',
+          borderBottom: '1px solid var(--border)',
           padding: '0 32px',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
           gap: '20px',
-          color: '#ffffff',
-          boxShadow: '0 2px 10px rgba(11, 26, 48, 0.14)'
+          color: 'var(--text-pure)'
         }}
       >
         {/* Left: Brand + Search */}
@@ -212,9 +197,9 @@ export default function Dashboard({
             style={{ display: 'flex', alignItems: 'center', gap: '10px', cursor: 'pointer', flexShrink: 0 }}
             onClick={() => setActiveTab('files')}
           >
-            <Logo size={30} variant="white" />
+            <Logo size={30} variant={logoVariant} />
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <span style={{ fontSize: '18.5px', fontWeight: '800', letterSpacing: '-0.02em', color: '#ffffff' }}>
+              <span style={{ fontSize: '18.5px', fontWeight: '800', letterSpacing: '-0.02em', color: 'var(--text-pure)' }}>
                 CypherVault
               </span>
               <span
@@ -223,8 +208,9 @@ export default function Dashboard({
                   fontWeight: '700',
                   padding: '2px 7px',
                   borderRadius: '6px',
-                  background: 'rgba(255, 255, 255, 0.12)',
-                  color: '#cbd5e1',
+                  background: 'var(--bg-subtle)',
+                  border: '1px solid var(--border)',
+                  color: 'var(--text-pure)',
                   letterSpacing: '0.03em'
                 }}
               >
@@ -242,7 +228,7 @@ export default function Dashboard({
                 left: '13px',
                 top: '50%',
                 transform: 'translateY(-50%)',
-                color: '#94a3b8'
+                color: 'var(--text-muted)'
               }}
             />
             <input
@@ -252,20 +238,22 @@ export default function Dashboard({
               onChange={(e) => setSearchQuery(e.target.value)}
               style={{
                 width: '100%',
-                background: 'rgba(255, 255, 255, 0.08)',
-                border: '1px solid rgba(255, 255, 255, 0.15)',
+                background: 'var(--bg-input)',
+                border: '1px solid var(--border)',
                 borderRadius: '10px',
                 padding: '8px 14px 8px 38px',
                 fontSize: '13px',
-                color: '#ffffff',
+                color: 'var(--text-pure)',
                 outline: 'none'
               }}
             />
           </div>
         </div>
 
-        {/* Right: Quick Action, Status, User, Logout */}
+        {/* Right: Theme Toggle, Status, User, Logout */}
         <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexShrink: 0 }}>
+          <ThemeToggle theme={theme} onToggle={onToggleTheme} compact />
+
           <div
             style={{
               display: 'inline-flex',
@@ -275,9 +263,9 @@ export default function Dashboard({
               borderRadius: '999px',
               fontSize: '12px',
               fontWeight: '600',
-              background: backendOnline ? 'rgba(16, 185, 129, 0.14)' : 'rgba(234, 179, 8, 0.14)',
-              color: backendOnline ? '#34d399' : '#facc15',
-              border: `1px solid ${backendOnline ? 'rgba(52, 211, 153, 0.28)' : 'rgba(250, 204, 21, 0.28)'}`
+              background: backendOnline ? 'rgba(16, 185, 129, 0.12)' : 'rgba(234, 179, 8, 0.12)',
+              color: backendOnline ? '#10b981' : '#d97706',
+              border: `1px solid ${backendOnline ? 'rgba(16, 185, 129, 0.28)' : 'rgba(217, 119, 6, 0.28)'}`
             }}
           >
             <span style={{ width: '6px', height: '6px', borderRadius: '50%', background: 'currentColor' }} />
@@ -289,16 +277,16 @@ export default function Dashboard({
               display: 'flex',
               alignItems: 'center',
               gap: '8px',
-              padding: '4px 10px 4px 5px',
+              padding: '4px 12px 4px 5px',
               borderRadius: '999px',
-              background: 'rgba(255, 255, 255, 0.08)',
-              border: '1px solid rgba(255, 255, 255, 0.12)',
+              background: 'var(--bg-subtle)',
+              border: '1px solid var(--border)',
               fontSize: '13px',
               fontWeight: '600',
-              color: '#f1f5f9'
+              color: 'var(--text-pure)'
             }}
           >
-            <span className="cv-avatar-dot" style={{ background: 'var(--cv-blue)', color: '#ffffff', width: '26px', height: '26px', fontSize: '12px' }}>
+            <span className="cv-avatar-dot" style={{ background: 'var(--cta-bg)', color: 'var(--cta-text)', width: '26px', height: '26px', fontSize: '12px', fontWeight: '800' }}>
               {avatarInitial}
             </span>
             <span>{displayName}</span>
@@ -307,19 +295,8 @@ export default function Dashboard({
           <button
             type="button"
             onClick={onLogout}
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '6px',
-              padding: '7px 14px',
-              borderRadius: '9px',
-              background: 'rgba(255, 255, 255, 0.1)',
-              border: '1px solid rgba(255, 255, 255, 0.18)',
-              color: '#ffffff',
-              fontSize: '13px',
-              fontWeight: '600',
-              cursor: 'pointer'
-            }}
+            className="cv-btn cv-btn-outline cv-btn-sm"
+            style={{ padding: '7px 14px', borderRadius: '9px', fontSize: '13px' }}
           >
             <LogOut style={{ width: '14px', height: '14px' }} />
             <span>Logout</span>
@@ -345,10 +322,10 @@ export default function Dashboard({
             {/* Welcome & Primary CTA Strip */}
             <div style={{ flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '12px' }}>
               <div>
-                <h1 style={{ fontSize: '23px', fontWeight: '800', color: 'var(--cv-navy)', letterSpacing: '-0.02em', lineHeight: 1.2 }}>
+                <h1 style={{ fontSize: '23px', fontWeight: '800', color: 'var(--text-pure)', letterSpacing: '-0.02em', lineHeight: 1.2 }}>
                   Welcome back, {displayName.split(' ')[0]}
                 </h1>
-                <p style={{ fontSize: '13px', color: '#64748b', marginTop: '3px' }}>
+                <p style={{ fontSize: '13px', color: 'var(--text-secondary)', marginTop: '3px' }}>
                   Manage, preview, and restore your encrypted files from one clean vault.
                 </p>
               </div>
@@ -367,7 +344,7 @@ export default function Dashboard({
                   type="button"
                   className="cv-btn cv-btn-navy cv-btn-md"
                   onClick={() => setActiveTab('upload')}
-                  style={{ borderRadius: '10px', boxShadow: '0 4px 12px rgba(11, 26, 48, 0.18)' }}
+                  style={{ borderRadius: '10px' }}
                 >
                   <Plus style={{ width: '16px', height: '16px' }} />
                   <span>Hide New File</span>
@@ -375,7 +352,7 @@ export default function Dashboard({
               </div>
             </div>
 
-            {/* 3 Polished Metric Cards */}
+            {/* 3 Monochrome Metric Cards */}
             <div
               style={{
                 flexShrink: 0,
@@ -387,14 +364,14 @@ export default function Dashboard({
               {/* Card 1: Hidden Files */}
               <div
                 style={{
-                  background: '#ffffff',
-                  border: '1px solid #e2e8f0',
+                  background: 'var(--bg-card)',
+                  border: '1px solid var(--border)',
                   borderRadius: '14px',
                   padding: '16px 20px',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'space-between',
-                  boxShadow: '0 2px 10px rgba(11, 26, 48, 0.04)'
+                  boxShadow: 'var(--shadow-sm)'
                 }}
               >
                 <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
@@ -403,8 +380,8 @@ export default function Dashboard({
                       width: '44px',
                       height: '44px',
                       borderRadius: '12px',
-                      background: 'var(--cv-blue-subtle)',
-                      color: 'var(--cv-blue)',
+                      background: 'var(--cta-bg)',
+                      color: 'var(--cta-text)',
                       display: 'flex',
                       alignItems: 'center',
                       justifyContent: 'center',
@@ -414,13 +391,13 @@ export default function Dashboard({
                     <FileText style={{ width: '21px', height: '21px' }} />
                   </div>
                   <div>
-                    <div style={{ fontSize: '12px', fontWeight: '600', color: '#64748b' }}>Hidden Files</div>
-                    <div style={{ fontSize: '24px', fontWeight: '800', color: 'var(--cv-navy)', lineHeight: 1.15, fontVariantNumeric: 'tabular-nums' }}>
+                    <div style={{ fontSize: '12px', fontWeight: '600', color: 'var(--text-secondary)' }}>Hidden Files</div>
+                    <div style={{ fontSize: '24px', fontWeight: '800', color: 'var(--text-pure)', lineHeight: 1.15, fontVariantNumeric: 'tabular-nums' }}>
                       {totalFiles}
                     </div>
                   </div>
                 </div>
-                <span style={{ fontSize: '11.5px', fontWeight: '600', color: 'var(--cv-blue)', background: 'var(--cv-blue-subtle)', padding: '4px 10px', borderRadius: '999px' }}>
+                <span style={{ fontSize: '11.5px', fontWeight: '600', color: 'var(--text-pure)', background: 'var(--bg-subtle)', border: '1px solid var(--border)', padding: '4px 10px', borderRadius: '999px' }}>
                   Encrypted
                 </span>
               </div>
@@ -428,14 +405,14 @@ export default function Dashboard({
               {/* Card 2: Memory Used */}
               <div
                 style={{
-                  background: '#ffffff',
-                  border: '1px solid #e2e8f0',
+                  background: 'var(--bg-card)',
+                  border: '1px solid var(--border)',
                   borderRadius: '14px',
                   padding: '16px 20px',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'space-between',
-                  boxShadow: '0 2px 10px rgba(11, 26, 48, 0.04)'
+                  boxShadow: 'var(--shadow-sm)'
                 }}
               >
                 <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
@@ -444,8 +421,9 @@ export default function Dashboard({
                       width: '44px',
                       height: '44px',
                       borderRadius: '12px',
-                      background: '#f1f5f9',
-                      color: 'var(--cv-navy)',
+                      background: 'var(--bg-subtle)',
+                      border: '1px solid var(--border)',
+                      color: 'var(--text-pure)',
                       display: 'flex',
                       alignItems: 'center',
                       justifyContent: 'center',
@@ -455,30 +433,30 @@ export default function Dashboard({
                     <Database style={{ width: '21px', height: '21px' }} />
                   </div>
                   <div>
-                    <div style={{ fontSize: '12px', fontWeight: '600', color: '#64748b' }}>Memory Used</div>
-                    <div style={{ fontSize: '24px', fontWeight: '800', color: 'var(--cv-navy)', lineHeight: 1.15, fontVariantNumeric: 'tabular-nums' }}>
+                    <div style={{ fontSize: '12px', fontWeight: '600', color: 'var(--text-secondary)' }}>Memory Used</div>
+                    <div style={{ fontSize: '24px', fontWeight: '800', color: 'var(--text-pure)', lineHeight: 1.15, fontVariantNumeric: 'tabular-nums' }}>
                       {formatSize(usedBytes)}
                     </div>
                   </div>
                 </div>
-                <span style={{ fontSize: '11.5px', fontWeight: '600', color: '#475569', background: '#f1f5f9', padding: '4px 10px', borderRadius: '999px' }}>
+                <span style={{ fontSize: '11.5px', fontWeight: '600', color: 'var(--text-secondary)', background: 'var(--bg-subtle)', border: '1px solid var(--border)', padding: '4px 10px', borderRadius: '999px' }}>
                   {usedPercent.toFixed(1)}% used
                 </span>
               </div>
 
-              {/* Card 3: Storage Available (Deep Navy Highlight Card) */}
+              {/* Card 3: Storage Available (2 GB Quota) */}
               <div
                 style={{
-                  background: 'var(--cv-navy)',
-                  border: '1px solid var(--cv-navy-light)',
+                  background: 'var(--bg-card)',
+                  border: '1px solid var(--border-hover)',
                   borderRadius: '14px',
                   padding: '16px 20px',
                   display: 'flex',
                   flexDirection: 'column',
                   justifyContent: 'center',
                   gap: '10px',
-                  color: '#ffffff',
-                  boxShadow: '0 6px 18px rgba(11, 26, 48, 0.14)'
+                  color: 'var(--text-pure)',
+                  boxShadow: 'var(--shadow-sm)'
                 }}
               >
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
@@ -488,8 +466,8 @@ export default function Dashboard({
                         width: '38px',
                         height: '38px',
                         borderRadius: '10px',
-                        background: 'rgba(255, 255, 255, 0.12)',
-                        color: '#ffffff',
+                        background: 'var(--cta-bg)',
+                        color: 'var(--cta-text)',
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'center'
@@ -498,23 +476,23 @@ export default function Dashboard({
                       <HardDrive style={{ width: '19px', height: '19px' }} />
                     </div>
                     <div>
-                      <div style={{ fontSize: '12px', fontWeight: '500', color: '#94a3b8' }}>Storage Available</div>
-                      <div style={{ fontSize: '22px', fontWeight: '800', color: '#ffffff', lineHeight: 1.15, fontVariantNumeric: 'tabular-nums' }}>
+                      <div style={{ fontSize: '12px', fontWeight: '500', color: 'var(--text-secondary)' }}>Storage Available</div>
+                      <div style={{ fontSize: '22px', fontWeight: '800', color: 'var(--text-pure)', lineHeight: 1.15, fontVariantNumeric: 'tabular-nums' }}>
                         {formatSize(availableBytes)}
                       </div>
                     </div>
                   </div>
-                  <span style={{ fontSize: '11px', fontWeight: '600', color: '#cbd5e1', background: 'rgba(255,255,255,0.1)', padding: '3px 9px', borderRadius: '999px' }}>
+                  <span style={{ fontSize: '11px', fontWeight: '700', color: 'var(--text-pure)', background: 'var(--bg-subtle)', border: '1px solid var(--border)', padding: '3px 9px', borderRadius: '999px' }}>
                     2 GB Quota
                   </span>
                 </div>
 
-                <div style={{ width: '100%', height: '6px', background: 'rgba(255, 255, 255, 0.14)', borderRadius: '999px', overflow: 'hidden' }}>
+                <div style={{ width: '100%', height: '6px', background: 'var(--border)', borderRadius: '999px', overflow: 'hidden' }}>
                   <div
                     style={{
                       width: `${Math.max(usedPercent, usedBytes > 0 ? 3 : 0)}%`,
                       height: '100%',
-                      background: '#38bdf8',
+                      background: 'var(--cta-bg)',
                       borderRadius: '999px',
                       transition: 'width 0.3s ease'
                     }}
@@ -533,12 +511,13 @@ export default function Dashboard({
                 flexDirection: 'column',
                 overflow: 'hidden',
                 borderRadius: '14px',
-                boxShadow: '0 4px 16px rgba(11, 26, 48, 0.04)'
+                background: 'var(--bg-card)',
+                border: '1px solid var(--border)'
               }}
             >
-              <div className="cv-card-header" style={{ flexShrink: 0, padding: '14px 22px', background: '#ffffff' }}>
+              <div className="cv-card-header" style={{ flexShrink: 0, padding: '14px 22px', background: 'var(--bg-surface)', borderBottom: '1px solid var(--border)' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                  <span style={{ fontSize: '15px', fontWeight: '700', color: 'var(--cv-navy)' }}>
+                  <span style={{ fontSize: '15px', fontWeight: '700', color: 'var(--text-pure)' }}>
                     Hidden Files
                   </span>
                   <span
@@ -547,14 +526,14 @@ export default function Dashboard({
                       fontWeight: '700',
                       padding: '2px 9px',
                       borderRadius: '999px',
-                      background: '#f1f5f9',
-                      color: 'var(--cv-navy)'
+                      background: 'var(--cta-bg)',
+                      color: 'var(--cta-text)'
                     }}
                   >
                     {filteredFiles.length}
                   </span>
                 </div>
-                <span style={{ fontSize: '12px', fontWeight: '500', color: '#64748b' }}>
+                <span style={{ fontSize: '12px', fontWeight: '500', color: 'var(--text-secondary)' }}>
                   Click any file row to view it
                 </span>
               </div>
@@ -578,22 +557,21 @@ export default function Dashboard({
                       width: '74px',
                       height: '74px',
                       borderRadius: '20px',
-                      background: '#ffffff',
-                      color: 'var(--cv-navy)',
+                      background: 'var(--cta-bg)',
+                      color: 'var(--cta-text)',
                       display: 'flex',
                       alignItems: 'center',
                       justifyContent: 'center',
-                      border: '1px solid #dbeafe',
-                      boxShadow: '0 10px 25px -5px rgba(11, 26, 48, 0.1)'
+                      boxShadow: 'var(--shadow-card)'
                     }}
                   >
                     <Lock style={{ width: '32px', height: '32px' }} />
                   </div>
                   <div>
-                    <h3 style={{ fontSize: '17px', fontWeight: '800', color: 'var(--cv-navy)' }}>
+                    <h3 style={{ fontSize: '17px', fontWeight: '800', color: 'var(--text-pure)' }}>
                       {searchQuery ? 'No matching hidden files' : 'Your Vault is Empty'}
                     </h3>
-                    <p style={{ fontSize: '13.5px', color: '#64748b', maxWidth: '420px', marginTop: '4px', lineHeight: '1.5' }}>
+                    <p style={{ fontSize: '13.5px', color: 'var(--text-secondary)', maxWidth: '420px', marginTop: '4px', lineHeight: '1.5' }}>
                       {searchQuery
                         ? `No hidden files matched "${searchQuery}". Try clearing your search.`
                         : 'Hide any document, image, video, or archive here. It will be AES-256 encrypted and safely removed from your PC.'}
@@ -614,41 +592,40 @@ export default function Dashboard({
               ) : (
                 <div style={{ flex: 1, minHeight: 0, overflowY: 'auto' }}>
                   <table className="cv-table">
-                    <thead style={{ position: 'sticky', top: 0, zIndex: 2 }}>
+                    <thead style={{ position: 'sticky', top: 0, zIndex: 2, background: 'var(--bg-subtle)' }}>
                       <tr>
-                        <th style={{ padding: '12px 22px' }}>File Name</th>
-                        <th>Type</th>
-                        <th>Size</th>
-                        <th>Hidden On</th>
-                        <th style={{ textAlign: 'right', paddingRight: '22px' }}>Actions</th>
+                        <th style={{ padding: '12px 22px', background: 'var(--bg-subtle)', color: 'var(--text-secondary)' }}>File Name</th>
+                        <th style={{ background: 'var(--bg-subtle)', color: 'var(--text-secondary)' }}>Type</th>
+                        <th style={{ background: 'var(--bg-subtle)', color: 'var(--text-secondary)' }}>Size</th>
+                        <th style={{ background: 'var(--bg-subtle)', color: 'var(--text-secondary)' }}>Hidden On</th>
+                        <th style={{ textAlign: 'right', paddingRight: '22px', background: 'var(--bg-subtle)', color: 'var(--text-secondary)' }}>Actions</th>
                       </tr>
                     </thead>
                     <tbody>
                       {filteredFiles.map((file) => {
-                        const category = getFileCategory(file.fileName);
                         const ext = getFileExtension(file.fileName);
                         return (
                           <tr key={file.id}>
                             <td onClick={() => onOpenPreview(file)} style={{ cursor: 'pointer', padding: '13px 22px' }}>
                               <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                                <div className={`cv-file-badge ${getBadgeClass(category)}`} style={{ width: '36px', height: '36px', borderRadius: '9px' }}>
+                                <div style={{ width: '36px', height: '36px', borderRadius: '9px', background: 'var(--bg-subtle)', border: '1px solid var(--border)', color: 'var(--text-pure)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
                                   <FileText style={{ width: '17px', height: '17px' }} />
                                 </div>
                                 <div style={{ minWidth: 0 }}>
-                                  <div style={{ fontWeight: '600', color: 'var(--cv-navy)', fontSize: '13.5px' }}>{file.fileName}</div>
-                                  <div style={{ fontSize: '11.5px', color: '#94a3b8', maxWidth: '380px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={file.path}>
+                                  <div style={{ fontWeight: '600', color: 'var(--text-pure)', fontSize: '13.5px' }}>{file.fileName}</div>
+                                  <div style={{ fontSize: '11.5px', color: 'var(--text-muted)', maxWidth: '380px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={file.path}>
                                     {file.path || 'Encrypted Vault'}
                                   </div>
                                 </div>
                               </div>
                             </td>
                             <td>
-                              <span style={{ fontSize: '11.5px', fontWeight: '700', color: '#475569', background: '#f1f5f9', padding: '3px 8px', borderRadius: '6px' }}>
+                              <span style={{ fontSize: '11.5px', fontWeight: '700', color: 'var(--text-pure)', background: 'var(--bg-subtle)', border: '1px solid var(--border)', padding: '3px 8px', borderRadius: '6px' }}>
                                 {ext}
                               </span>
                             </td>
-                            <td style={{ color: '#475569', fontWeight: '500', fontVariantNumeric: 'tabular-nums' }}>{formatSize(file.size)}</td>
-                            <td style={{ color: '#64748b' }}>{formatDate(file.createdAt)}</td>
+                            <td style={{ color: 'var(--text-pure)', fontWeight: '500', fontVariantNumeric: 'tabular-nums' }}>{formatSize(file.size)}</td>
+                            <td style={{ color: 'var(--text-secondary)' }}>{formatDate(file.createdAt)}</td>
                             <td style={{ textAlign: 'right', paddingRight: '22px' }}>
                               <div style={{ display: 'inline-flex', gap: '8px' }}>
                                 <button
@@ -695,10 +672,10 @@ export default function Dashboard({
             {/* Header */}
             <div style={{ flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '12px' }}>
               <div>
-                <h1 style={{ fontSize: '23px', fontWeight: '800', color: 'var(--cv-navy)' }}>
+                <h1 style={{ fontSize: '23px', fontWeight: '800', color: 'var(--text-pure)' }}>
                   Hide & Encrypt File
                 </h1>
-                <p style={{ fontSize: '13px', color: '#64748b', marginTop: '2px' }}>
+                <p style={{ fontSize: '13px', color: 'var(--text-secondary)', marginTop: '2px' }}>
                   Choose a file to encrypt into your vault or wipe directly by local path.
                 </p>
               </div>
@@ -713,7 +690,7 @@ export default function Dashboard({
               </button>
             </div>
 
-            {/* Balanced 2-Column Workspace (Fits 100vh cleanly) */}
+            {/* Balanced 2-Column Workspace */}
             <div
               style={{
                 flex: 1,
@@ -730,8 +707,8 @@ export default function Dashboard({
                 onDragLeave={() => setIsDragging(false)}
                 onDrop={handleDrop}
                 style={{
-                  background: isDragging ? '#eff6ff' : '#ffffff',
-                  border: isDragging ? '2px dashed var(--cv-blue)' : '2px dashed #cbd5e1',
+                  background: isDragging ? 'var(--bg-subtle)' : 'var(--bg-surface)',
+                  border: isDragging ? '2px dashed var(--text-pure)' : '2px dashed var(--border)',
                   borderRadius: '16px',
                   padding: '28px',
                   display: 'flex',
@@ -749,8 +726,8 @@ export default function Dashboard({
                     width: '64px',
                     height: '64px',
                     borderRadius: '16px',
-                    background: 'var(--cv-blue-subtle)',
-                    color: 'var(--cv-navy)',
+                    background: 'var(--cta-bg)',
+                    color: 'var(--cta-text)',
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center'
@@ -760,10 +737,10 @@ export default function Dashboard({
                 </div>
 
                 <div>
-                  <h3 style={{ fontSize: '17px', fontWeight: '800', color: 'var(--cv-navy)' }}>
+                  <h3 style={{ fontSize: '17px', fontWeight: '800', color: 'var(--text-pure)' }}>
                     Drag & drop any file here
                   </h3>
-                  <p style={{ fontSize: '13px', color: '#64748b', marginTop: '4px' }}>
+                  <p style={{ fontSize: '13px', color: 'var(--text-secondary)', marginTop: '4px' }}>
                     Supports PDF, images, videos, docs, code, and binary archives (Max 100 MB)
                   </p>
                 </div>
@@ -785,8 +762,8 @@ export default function Dashboard({
                     style={{
                       marginTop: '8px',
                       padding: '16px 18px',
-                      background: '#f8fafc',
-                      border: '1px solid #e2e8f0',
+                      background: 'var(--bg-card)',
+                      border: '1px solid var(--border)',
                       borderRadius: '12px',
                       width: '100%',
                       maxWidth: '500px',
@@ -798,18 +775,18 @@ export default function Dashboard({
                   >
                     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
                       <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                        <FileText style={{ width: '18px', height: '18px', color: 'var(--cv-navy)' }} />
-                        <span style={{ fontSize: '14px', fontWeight: '700', color: 'var(--cv-navy)' }}>
+                        <FileText style={{ width: '18px', height: '18px', color: 'var(--text-pure)' }} />
+                        <span style={{ fontSize: '14px', fontWeight: '700', color: 'var(--text-pure)' }}>
                           {selectedFile.name}
                         </span>
-                        <span style={{ fontSize: '12px', color: '#64748b' }}>
+                        <span style={{ fontSize: '12px', color: 'var(--text-secondary)' }}>
                           ({formatSize(selectedFile.size)})
                         </span>
                       </div>
                       <button
                         type="button"
                         onClick={() => { setSelectedFile(null); setUploadWipePath(''); }}
-                        style={{ background: 'none', border: 'none', color: '#94a3b8', cursor: 'pointer', fontSize: '12px' }}
+                        style={{ background: 'none', border: 'none', color: 'var(--text-secondary)', cursor: 'pointer', fontSize: '12px' }}
                       >
                         Remove
                       </button>
@@ -817,7 +794,7 @@ export default function Dashboard({
 
                     <div>
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '5px' }}>
-                        <label style={{ fontSize: '12px', fontWeight: '600', color: 'var(--cv-navy)' }}>
+                        <label style={{ fontSize: '12px', fontWeight: '600', color: 'var(--text-pure)' }}>
                           PC Path to Wipe After Encrypting:
                         </label>
                         <button
@@ -830,7 +807,7 @@ export default function Dashboard({
                               onShowToast?.('Paste path from clipboard', 'info');
                             }
                           }}
-                          style={{ background: 'none', border: 'none', color: 'var(--cv-blue)', fontSize: '11.5px', fontWeight: '600', cursor: 'pointer' }}
+                          style={{ background: 'none', border: 'none', color: 'var(--text-pure)', fontSize: '11.5px', fontWeight: '700', cursor: 'pointer', textDecoration: 'underline' }}
                         >
                           Paste Path
                         </button>
@@ -864,17 +841,17 @@ export default function Dashboard({
                 <form
                   onSubmit={handleHideByPath}
                   className="cv-card-panel"
-                  style={{ padding: '22px', display: 'flex', flexDirection: 'column', gap: '14px', borderRadius: '16px' }}
+                  style={{ padding: '22px', display: 'flex', flexDirection: 'column', gap: '14px', borderRadius: '16px', background: 'var(--bg-card)', border: '1px solid var(--border)' }}
                 >
                   <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                    <div style={{ width: '36px', height: '36px', borderRadius: '10px', background: 'var(--cv-blue-subtle)', color: 'var(--cv-navy)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                    <div style={{ width: '36px', height: '36px', borderRadius: '10px', background: 'var(--cta-bg)', color: 'var(--cta-text)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                       <Lock style={{ width: '18px', height: '18px' }} />
                     </div>
                     <div>
-                      <h3 style={{ fontSize: '15.5px', fontWeight: '700', color: 'var(--cv-navy)' }}>
+                      <h3 style={{ fontSize: '15.5px', fontWeight: '700', color: 'var(--text-pure)' }}>
                         Direct Local Path Wipe
                       </h3>
-                      <p style={{ fontSize: '12px', color: '#64748b' }}>
+                      <p style={{ fontSize: '12px', color: 'var(--text-secondary)' }}>
                         Hide & shred a file directly from its PC path
                       </p>
                     </div>
@@ -910,12 +887,13 @@ export default function Dashboard({
                   </button>
                 </form>
 
-                {/* Deep Navy Security Guarantee Card */}
+                {/* Security Guarantee Card */}
                 <div
                   style={{
                     flex: 1,
-                    background: 'var(--cv-navy)',
-                    color: '#ffffff',
+                    background: 'var(--bg-card)',
+                    border: '1px solid var(--border)',
+                    color: 'var(--text-pure)',
                     borderRadius: '16px',
                     padding: '22px',
                     display: 'flex',
@@ -924,21 +902,21 @@ export default function Dashboard({
                     gap: '12px'
                   }}
                 >
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '14px', fontWeight: '700' }}>
-                    <ShieldCheck style={{ width: '18px', height: '18px', color: '#38bdf8' }} />
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '14px', fontWeight: '700', color: 'var(--text-pure)' }}>
+                    <ShieldCheck style={{ width: '18px', height: '18px', color: 'var(--text-pure)' }} />
                     <span>How CypherVault Protects Your Files</span>
                   </div>
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', fontSize: '12.5px', color: '#cbd5e1' }}>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', fontSize: '12.5px', color: 'var(--text-secondary)' }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                      <CheckCircle2 style={{ width: '15px', height: '15px', color: '#34d399', flexShrink: 0 }} />
+                      <CheckCircle2 style={{ width: '15px', height: '15px', color: 'var(--text-pure)', flexShrink: 0 }} />
                       <span>AES-256-GCM encryption before vault storage</span>
                     </div>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                      <CheckCircle2 style={{ width: '15px', height: '15px', color: '#34d399', flexShrink: 0 }} />
+                      <CheckCircle2 style={{ width: '15px', height: '15px', color: 'var(--text-pure)', flexShrink: 0 }} />
                       <span>Original PC file overwritten & wiped from disk</span>
                     </div>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                      <CheckCircle2 style={{ width: '15px', height: '15px', color: '#34d399', flexShrink: 0 }} />
+                      <CheckCircle2 style={{ width: '15px', height: '15px', color: 'var(--text-pure)', flexShrink: 0 }} />
                       <span>View any file format & restore to PC anytime</span>
                     </div>
                   </div>

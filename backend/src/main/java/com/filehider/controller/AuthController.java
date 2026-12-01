@@ -54,6 +54,12 @@ public class AuthController {
                     .body(ApiResponse.error("User account not found. Please register first."));
         }
 
+        // In signup mode, verify email is not already registered before dispatching OTP
+        if ("signup".equals(mode) && userService.isUserExists(email)) {
+            return ResponseEntity.status(HttpStatus.CONFLICT)
+                    .body(ApiResponse.error("Email is already registered. Please sign in instead."));
+        }
+
         String otp = otpService.generateOtp(email);
 
         // Asynchronously dispatch email using bounded ThreadPoolTaskExecutor

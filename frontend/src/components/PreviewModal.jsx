@@ -18,7 +18,7 @@ function isLikelyPrintableText(bytes) {
   let nonPrintable = 0;
   for (let i = 0; i < sample.length; i++) {
     const b = sample[i];
-    if (b === 0) return false; // Null byte indicates binary
+    if (b === 0) return false;
     const isAsciiPrintable = (b >= 32 && b <= 126) || b === 9 || b === 10 || b === 13;
     const isUtf8Multibyte = b >= 128;
     if (!isAsciiPrintable && !isUtf8Multibyte) {
@@ -152,7 +152,7 @@ export default function PreviewModal({
         position: 'fixed',
         inset: 0,
         zIndex: 100,
-        background: 'rgba(7, 18, 34, 0.96)',
+        background: 'rgba(0, 0, 0, 0.96)',
         display: 'flex',
         flexDirection: 'column'
       }}
@@ -161,8 +161,8 @@ export default function PreviewModal({
       <div
         style={{
           height: '56px',
-          background: 'var(--cv-navy)',
-          borderBottom: '1px solid #162c4e',
+          background: '#09090b',
+          borderBottom: '1px solid #27272a',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
@@ -181,7 +181,7 @@ export default function PreviewModal({
           <span style={{ fontSize: '15px', fontWeight: '600' }}>
             {cleanFileName}
           </span>
-          <span style={{ fontSize: '11.5px', color: '#94a3b8', background: '#162c4e', padding: '2px 8px', borderRadius: '4px' }}>
+          <span style={{ fontSize: '11.5px', color: '#a1a1aa', background: '#18181b', border: '1px solid #27272a', padding: '2px 8px', borderRadius: '4px' }}>
             {ext ? ext.toUpperCase() : 'FILE'} • {formatSize(file.size || byteLength)}
           </span>
         </div>
@@ -227,21 +227,21 @@ export default function PreviewModal({
           justifyContent: 'center',
           padding: '24px',
           overflow: 'auto',
-          background: '#071222'
+          background: '#000000'
         }}
       >
         {loading ? (
           <div style={{ color: '#ffffff', fontSize: '14px' }}>Decrypting file for preview...</div>
         ) : errorMsg ? (
-          <div style={{ background: '#ffffff', padding: '32px', borderRadius: '12px', textAlign: 'center', maxWidth: '460px', width: '100%' }}>
-            <Logo size={48} />
-            <h3 style={{ fontSize: '17px', fontWeight: '700', color: 'var(--cv-navy)', margin: '14px 0 6px' }}>{cleanFileName}</h3>
-            <p style={{ fontSize: '13px', color: '#64748b', marginBottom: '16px' }}>
+          <div style={{ background: '#0c0c0e', border: '1px solid #27272a', padding: '32px', borderRadius: '14px', textAlign: 'center', maxWidth: '460px', width: '100%' }}>
+            <Logo size={48} variant="white" />
+            <h3 style={{ fontSize: '17px', fontWeight: '700', color: '#ffffff', margin: '14px 0 6px' }}>{cleanFileName}</h3>
+            <p style={{ fontSize: '13px', color: '#a1a1aa', marginBottom: '16px' }}>
               {errorMsg}
             </p>
-            <div style={{ fontSize: '12px', color: '#475569', background: '#f8fafc', padding: '10px 14px', borderRadius: '8px', marginBottom: '18px', textAlign: 'left' }}>
-              <div><strong>Path:</strong> {file.path || 'Encrypted Vault'}</div>
-              <div><strong>Size:</strong> {formatSize(file.size)}</div>
+            <div style={{ fontSize: '12px', color: '#a1a1aa', background: '#000000', border: '1px solid #27272a', padding: '10px 14px', borderRadius: '8px', marginBottom: '18px', textAlign: 'left' }}>
+              <div><strong style={{ color: '#ffffff' }}>Path:</strong> {file.path || 'Encrypted Vault'}</div>
+              <div><strong style={{ color: '#ffffff' }}>Size:</strong> {formatSize(file.size)}</div>
             </div>
             <button
               type="button"
@@ -262,10 +262,9 @@ export default function PreviewModal({
               maxWidth: '960px',
               height: '100%',
               minHeight: '560px',
-              border: 'none',
-              borderRadius: '6px',
-              background: '#ffffff',
-              boxShadow: '0 10px 40px rgba(0,0,0,0.5)'
+              border: '1px solid #27272a',
+              borderRadius: '8px',
+              background: '#ffffff'
             }}
           />
         ) : isImage && blobUrl ? (
@@ -276,22 +275,22 @@ export default function PreviewModal({
               style={{
                 maxWidth: '100%',
                 maxHeight: '78vh',
-                borderRadius: '6px',
-                boxShadow: '0 10px 30px rgba(0,0,0,0.4)',
+                borderRadius: '8px',
+                border: '1px solid #27272a',
                 transform: `scale(${zoomLevel / 100})`,
                 transition: 'transform 0.15s ease'
               }}
             />
           </div>
         ) : isAudio && blobUrl ? (
-          <div style={{ background: '#ffffff', padding: '36px', borderRadius: '12px', textAlign: 'center', minWidth: '380px' }}>
-            <Logo size={44} />
-            <h3 style={{ fontSize: '16px', fontWeight: '700', color: 'var(--cv-navy)', margin: '14px 0 6px' }}>{cleanFileName}</h3>
-            <p style={{ fontSize: '12px', color: '#64748b', marginBottom: '20px' }}>Decrypted Audio Stream</p>
+          <div style={{ background: '#0c0c0e', border: '1px solid #27272a', padding: '36px', borderRadius: '14px', textAlign: 'center', minWidth: '380px' }}>
+            <Logo size={44} variant="white" />
+            <h3 style={{ fontSize: '16px', fontWeight: '700', color: '#ffffff', margin: '14px 0 6px' }}>{cleanFileName}</h3>
+            <p style={{ fontSize: '12px', color: '#a1a1aa', marginBottom: '20px' }}>Decrypted Audio Stream</p>
             <audio controls src={blobUrl} style={{ width: '100%' }} />
           </div>
         ) : isVideo && blobUrl ? (
-          <video controls src={blobUrl} style={{ maxWidth: '90%', maxHeight: '78vh', borderRadius: '8px' }} />
+          <video controls src={blobUrl} style={{ maxWidth: '90%', maxHeight: '78vh', borderRadius: '8px', border: '1px solid #27272a' }} />
         ) : textContent !== null ? (
           <div
             style={{
@@ -299,14 +298,15 @@ export default function PreviewModal({
               maxWidth: '900px',
               height: '100%',
               maxHeight: '78vh',
-              background: '#ffffff',
-              borderRadius: '8px',
+              background: '#09090b',
+              border: '1px solid #27272a',
+              borderRadius: '10px',
               padding: '24px',
               overflow: 'auto',
               fontFamily: 'JetBrains Mono, Consolas, monospace',
               fontSize: `${Math.round(13 * (zoomLevel / 100))}px`,
               lineHeight: '1.6',
-              color: 'var(--cv-navy)'
+              color: '#ffffff'
             }}
           >
             <pre style={{ margin: 0, whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>
@@ -319,24 +319,24 @@ export default function PreviewModal({
             style={{
               width: '100%',
               maxWidth: '860px',
-              background: '#ffffff',
-              borderRadius: '10px',
+              background: '#0c0c0e',
+              border: '1px solid #27272a',
+              borderRadius: '12px',
               padding: '24px',
-              boxShadow: '0 10px 40px rgba(0,0,0,0.45)',
               display: 'flex',
               flexDirection: 'column',
               gap: '16px',
               maxHeight: '80vh'
             }}
           >
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '12px', borderBottom: '1px solid #e2e8f0', paddingBottom: '14px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '12px', borderBottom: '1px solid #27272a', paddingBottom: '14px' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                <div className="cv-file-badge cv-badge-doc" style={{ width: '40px', height: '40px' }}>
+                <div style={{ width: '40px', height: '40px', borderRadius: '10px', background: '#ffffff', color: '#000000', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                   <FileText style={{ width: '20px', height: '20px' }} />
                 </div>
                 <div>
-                  <h3 style={{ fontSize: '16px', fontWeight: '800', color: 'var(--cv-navy)' }}>{cleanFileName}</h3>
-                  <div style={{ fontSize: '12px', color: '#64748b', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                  <h3 style={{ fontSize: '16px', fontWeight: '800', color: '#ffffff' }}>{cleanFileName}</h3>
+                  <div style={{ fontSize: '12px', color: '#a1a1aa', display: 'flex', alignItems: 'center', gap: '6px' }}>
                     <ShieldCheck style={{ width: '13px', height: '13px', color: '#10b981' }} />
                     <span>Decrypted {formatSize(byteLength || file.size)} • {file.path || 'Vault Storage'}</span>
                   </div>
@@ -352,7 +352,7 @@ export default function PreviewModal({
               </button>
             </div>
 
-            <div style={{ fontSize: '12px', fontWeight: '600', color: '#475569' }}>
+            <div style={{ fontSize: '12px', fontWeight: '600', color: '#a1a1aa' }}>
               Decrypted Binary Inspector (First {Math.min(byteLength, 4096)} bytes)
             </div>
 
@@ -360,13 +360,13 @@ export default function PreviewModal({
               style={{
                 flex: 1,
                 overflow: 'auto',
-                background: '#f8fafc',
-                border: '1px solid #e2e8f0',
+                background: '#000000',
+                border: '1px solid #27272a',
                 borderRadius: '8px',
                 padding: '14px',
                 fontFamily: 'JetBrains Mono, Consolas, monospace',
                 fontSize: `${Math.round(12 * (zoomLevel / 100))}px`,
-                color: 'var(--cv-navy)'
+                color: '#ffffff'
               }}
             >
               <pre style={{ margin: 0 }}>{hexDump || 'No binary bytes available.'}</pre>
@@ -379,8 +379,8 @@ export default function PreviewModal({
       <div
         style={{
           height: '46px',
-          background: 'var(--cv-navy)',
-          borderTop: '1px solid #162c4e',
+          background: '#09090b',
+          borderTop: '1px solid #27272a',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',

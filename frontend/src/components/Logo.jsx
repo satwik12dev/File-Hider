@@ -4,11 +4,11 @@ import React from 'react';
  * CypherVault Official Shield Logo
  * Matches the exact shield with keyhole lock emblem from the template.
  */
-export default function Logo({ size = 28, variant = 'blue', className = '' }) {
-  // variant: 'blue' (navy shield with white lock) or 'white' (white shield with dark lock)
-  const shieldFill = variant === 'white' ? '#ffffff' : '#0b1a30';
-  const lockColor = variant === 'white' ? '#0b1a30' : '#ffffff';
-  const strokeColor = variant === 'white' ? '#ffffff' : '#1d3b6a';
+export default function Logo({ size = 28, variant = 'white', className = '' }) {
+  // variant: 'white' (pure white shield with black lock) or 'dark' (black shield with white lock)
+  const shieldFill = variant === 'dark' ? '#09090b' : '#ffffff';
+  const lockColor = variant === 'dark' ? '#ffffff' : '#000000';
+  const strokeColor = variant === 'dark' ? '#ffffff' : '#ffffff';
 
   return (
     <svg

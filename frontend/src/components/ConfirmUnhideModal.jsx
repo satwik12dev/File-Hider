@@ -24,20 +24,20 @@ export default function ConfirmUnhideModal({
                 width: '32px',
                 height: '32px',
                 borderRadius: '8px',
-                background: 'var(--cv-blue-subtle)',
+                background: 'var(--cta-bg)',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
-                color: 'var(--cv-blue)'
+                color: 'var(--cta-text)'
               }}
             >
               <Unlock style={{ width: '16px', height: '16px' }} />
             </div>
             <div>
-              <h3 style={{ fontSize: '17px', fontWeight: '800', color: 'var(--cv-navy)' }}>
+              <h3 style={{ fontSize: '17px', fontWeight: '800', color: 'var(--text-pure)' }}>
                 Restore & Unhide
               </h3>
-              <p style={{ fontSize: '12px', color: '#64748b' }}>
+              <p style={{ fontSize: '12px', color: 'var(--text-secondary)' }}>
                 Decrypt and restore file to storage
               </p>
             </div>
@@ -45,7 +45,7 @@ export default function ConfirmUnhideModal({
           <button
             type="button"
             onClick={onClose}
-            style={{ background: 'none', border: 'none', color: '#94a3b8', cursor: 'pointer' }}
+            style={{ background: 'none', border: 'none', color: 'var(--text-secondary)', cursor: 'pointer' }}
           >
             <X style={{ width: '18px', height: '18px' }} />
           </button>
@@ -61,10 +61,10 @@ export default function ConfirmUnhideModal({
               border: '1px solid var(--border)'
             }}
           >
-            <strong style={{ fontSize: '13.5px', color: 'var(--cv-navy)', display: 'block' }}>
+            <strong style={{ fontSize: '13.5px', color: 'var(--text-pure)', display: 'block' }}>
               {file.fileName || 'Encrypted File'}
             </strong>
-            <span style={{ fontSize: '11px', color: '#64748b', fontFamily: 'monospace' }}>
+            <span style={{ fontSize: '11px', color: 'var(--text-secondary)', fontFamily: 'monospace' }}>
               {file.path || 'Vault Enclave Payload'}
             </span>
           </div>
@@ -75,14 +75,14 @@ export default function ConfirmUnhideModal({
               gap: '10px',
               padding: '10px 12px',
               borderRadius: '8px',
-              background: '#fef3c7',
-              border: '1px solid #fde68a',
+              background: 'var(--bg-subtle)',
+              border: '1px solid var(--border)',
               fontSize: '12.5px',
-              color: '#92400e',
+              color: 'var(--text-secondary)',
               lineHeight: '1.4'
             }}
           >
-            <ShieldAlert style={{ width: '16px', height: '16px', flexShrink: 0, marginTop: '2px' }} />
+            <ShieldAlert style={{ width: '16px', height: '16px', flexShrink: 0, marginTop: '2px', color: 'var(--text-pure)' }} />
             <span>
               Restoring will decrypt this file with your session key and return it to your local system or downloads folder.
             </span>
